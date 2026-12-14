@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import { claimProject, liveProjectOwner } from '../state/ownership.js';
 import { spawn } from 'node:child_process';
 import { WarplineError } from '../core/errors.js';
 import { ensureDir, paths, tildify } from '../core/paths.js';
@@ -15,8 +16,6 @@ import { ProcessLogger } from '../proc/logger.js';
 import { Supervisor } from '../proc/supervisor.js';
 import {
   inspectRuntime,
-  reconcileRuntime,
-  clearRuntime,
   isPidAlive,
   type ProcessRuntime,
   type ProjectRuntime,
@@ -232,9 +231,8 @@ export async function runUp(argv: string[]): Promise<number> {
     return 0;
   }
 
-  // Reconcile before deciding anything: a state file left behind by a reboot
-  // must not be mistaken for a live project.
-  const existing = reconcileRuntime(name);
+  // Check live PIDs without rewriting a snapshot the owner may be updating.
+  const existing = inspectRuntime(name);
   if (existing && existing.live.length > 0) {
     if (flagBool(parsed, 'restart')) {
       out.step(`stopping ${theme.bold(name)} before restarting`);
@@ -244,7 +242,6 @@ export async function runUp(argv: string[]): Promise<number> {
       // and the restart silently accomplishes nothing.
       await stopSupervisor(existing.state);
       await stopLiveProcesses(existing.live);
-      clearRuntime(name);
     } else {
       out.warn(`${theme.bold(theme.accent(name))} is already running`);
       out.blank();
@@ -277,7 +274,12 @@ export async function runUp(argv: string[]): Promise<number> {
     return startDetached(name, config, parsed, overrides, processes);
   }
 
-  return startForeground(name, config, parsed, overrides, processes);
+  const release = await claimProject(name);
+  try {
+    return await startForeground(name, config, parsed, overrides, processes);
+  } finally {
+    release();
+  }
 }
 
 /**
@@ -407,12 +409,6 @@ async function startDetached(
   overrides: Record<string, string>,
   processes: ProcessConfig[],
 ): Promise<number> {
-  // Drop any state from a previous session before the supervisor starts.
-  // Without this, the poll below can read the last run's results, see everything
-  // already "settled", and report success before the new supervisor has done
-  // anything at all.
-  clearRuntime(name);
-
   ensureDir(paths.runDir());
   const supervisorLog = paths.supervisorLog(name);
   // Separate descriptors for stdout and stderr: sharing one fd across both
@@ -509,7 +505,10 @@ async function startDetached(
     // project. Both are explained in its log, and neither may be reported as
     // success merely because a state file exists.
     if (!isPidAlive(child.pid)) {
-      const foreignPid = info && !isOurs ? info.state.supervisorPid : undefined;
+      const owner = liveProjectOwner(name);
+      const foreignPid = owner !== child.pid && owner !== undefined
+        ? owner
+        : info && !isOurs ? info.state.supervisorPid : undefined;
 
       if (foreignPid !== undefined && isPidAlive(foreignPid)) {
         throw new WarplineError(

@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const { mkdtempSync, rmSync } = require('node:fs');
+const { execFile, spawnSync } = require('node:child_process');
+const { promisify } = require('node:util');
+const { mkdtempSync, renameSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
@@ -11,6 +12,19 @@ const bin = path.join(__dirname, '../../dist/bin.js');
 const ports = [18431, 18432, 18433];
 const env = { ...process.env, WARPLINE_HOME: state, NO_COLOR: '1', WARPLINE_ASCII: '1' };
 let attemptedStart = false;
+
+async function launch() {
+  try {
+    const { stdout, stderr } = await promisify(execFile)(
+      process.execPath, [bin, 'up', '--detach', '--timeout', '15'],
+      { cwd: __dirname, env, encoding: 'utf8', timeout: 40000 },
+    );
+    return { code: 0, output: stdout + stderr };
+  } catch (error) {
+    if (typeof error.code !== 'number') throw error;
+    return { code: error.code, output: error.stdout + error.stderr };
+  }
+}
 
 function run(args, expected = 0) {
   const result = spawnSync(process.execPath, [bin, ...args], {
@@ -58,7 +72,8 @@ async function main() {
   console.log('PASS occupied port blocks startup');
 
   attemptedStart = true;
-  run(['up', '--detach', '--timeout', '15']);
+  const launches = await Promise.all([launch(), launch()]);
+  assert.ok(launches.some(result => result.code === 0), launches.map(result => result.output).join('\n'));
   const snapshot = status();
   assert.equal(snapshot.mode, 'detached');
   assert.equal(snapshot.running, true);
@@ -72,8 +87,21 @@ async function main() {
   const response = await fetch('http://127.0.0.1:18433/', { signal: AbortSignal.timeout(3000) });
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'web: hello from Warpline');
-  assert.match(run(['logs', '--only', 'migrate']), /MIGRATION_DONE/);
+  assert.equal((run(['logs', '--only', 'migrate']).match(/MIGRATION_DONE/g) || []).length, 1);
+  const { discoverSupervisors } = await import('../../dist/proc/discover.js');
+  assert.equal((await discoverSupervisors()).filter(entry => entry.projectName === snapshot.name).length, 1);
+  console.log('PASS simultaneous detached launches elect one supervisor and run one migration');
   assert.match(run(['logs', '--only', 'web']), /WEB_READY/);
+  const stateFile = path.join(state, 'state', snapshot.name + '.json');
+  renameSync(stateFile, stateFile + '.saved');
+  try {
+    assert.equal(status().running, false);
+    assert.match(run(['up', '--detach', '--force', '--timeout', '15'], 1), /already being supervised/);
+    assert.equal((await discoverSupervisors()).filter(entry => entry.projectName === snapshot.name).length, 1);
+  } finally {
+    renameSync(stateFile + '.saved', stateFile);
+  }
+  console.log('PASS losing runtime state does not allow a duplicate supervisor');
   console.log('PASS detached startup, TCP/HTTP/log readiness, migration order, optional exclusion, HTTP response and logs');
 
   run(['down']);
