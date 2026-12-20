@@ -1,3 +1,4 @@
+import { processIdentity } from '../../src/proc/identity.js';
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -47,6 +48,7 @@ function processRuntime(id: string, overrides: Partial<ProcessRuntime> = {}): Pr
     ports: [],
     logFile: 'ignored.log',
     message: undefined,
+    identity: processIdentity(overrides.pid),
     ...overrides,
   };
 }
@@ -59,6 +61,7 @@ function stateWith(processes: ProcessRuntime[], supervisorPid = process.pid): Pr
     mode: 'detached',
   });
   state.supervisorPid = supervisorPid;
+  state.supervisorIdentity = processIdentity(supervisorPid);
   for (const proc of processes) state.processes[proc.id] = proc;
   return state;
 }
@@ -189,6 +192,21 @@ describe('inspectRuntime', () => {
 
     writeRuntime(stateWith([], DEAD_PID));
     expect(inspectRuntime('demo')?.supervisorAlive).toBe(false);
+  });
+});
+
+describe('PID reuse protection', () => {
+  it('rejects a live PID with a stale birth marker and an old unverified record', () => {
+    const state = stateWith([
+      processRuntime('reused', { pid: process.pid, identity: 'old-process' }),
+      processRuntime('legacy', { pid: process.pid, identity: undefined }),
+    ]);
+    state.supervisorIdentity = 'old-supervisor';
+    writeRuntime(state);
+    const info = inspectRuntime('demo');
+    expect(info?.live).toEqual([]);
+    expect(info?.vanished.map(p => p.id)).toEqual(['reused', 'legacy']);
+    expect(info?.supervisorAlive).toBe(false);
   });
 });
 

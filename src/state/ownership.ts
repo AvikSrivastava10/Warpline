@@ -3,15 +3,16 @@ import path from 'node:path';
 import { withLock, writeJsonAtomic, readJsonSafe } from '../core/fsx.js';
 import { WarplineError } from '../core/errors.js';
 import { paths, safeSlug } from '../core/paths.js';
-import { inspectRuntime, isPidAlive } from './runtime.js';
+import { inspectRuntime } from './runtime.js';
+import { matchesProcess, processIdentity } from '../proc/identity.js';
 
 function ownerPath(name: string): string {
   return path.join(paths.runDir(), safeSlug(name) + '.owner.json');
 }
 
 export function liveProjectOwner(name: string): number | undefined {
-  const { pid } = readJsonSafe<{ pid?: number }>(ownerPath(name), {});
-  return isPidAlive(pid) ? pid : undefined;
+  const { pid, identity } = readJsonSafe<{ pid?: number; identity?: string }>(ownerPath(name), {});
+  return matchesProcess(pid, identity) ? pid : undefined;
 }
 
 /** Elect an owner before writing runtime state, running hooks, or spawning children. */
@@ -28,7 +29,9 @@ export async function claimProject(name: string): Promise<() => void> {
         hint: `Check \`warpline status ${name}\` or use \`warpline down --orphans\` if runtime state was lost.`,
       });
     }
-    writeJsonAtomic(ownerFile, { pid: process.pid });
+    const identity = processIdentity(process.pid);
+    if (!identity) throw new WarplineError("Could not verify supervisor process identity");
+    writeJsonAtomic(ownerFile, { pid: process.pid, identity });
   });
 
   let released = false;

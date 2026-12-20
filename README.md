@@ -271,7 +271,7 @@ Exits non-zero on problems, so it works in CI. `--strict` also fails on warnings
 ```
 ~/.warpline/
   registry.json            name -> project directory
-  state/<name>.json        live PIDs, statuses, ports
+  state/<name>.json        live PIDs, OS creation markers, statuses, ports
   logs/<name>/<proc>.log   captured output, rotated at 8MB
   run/                     detached supervisor logs
 ```
@@ -288,6 +288,8 @@ Developed and tested on Windows, and written to behave the same on macOS and Lin
 
 - **Windows `Ctrl-C`** reaches child processes directly, because attaching them to the console is the only way to capture their output there. Warpline still runs its shutdown sequence, but children may exit slightly before their turn. `warpline down` from another terminal gives the strictly ordered shutdown.
 - **Windows graceful stops** are best-effort. `taskkill` without `/F` sends a close request that console programs like node generally ignore, so Warpline waits briefly and then forces. Seeing `force killed` on Windows is normal, not a failure.
+
+Saved process IDs are checked against OS creation markers before status or shutdown trusts them. Stop active projects with your previous Warpline version before upgrading from a build that stored only PIDs. Existing records without creation markers are treated as unverified.
 
 If `~/.warpline/state` is deleted while a detached project is running, that supervisor becomes invisible to `status`. `warpline down --orphans` scans the OS process table and cleans it up.
 

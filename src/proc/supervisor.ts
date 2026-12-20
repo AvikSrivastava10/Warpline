@@ -1,3 +1,4 @@
+import { processIdentity } from './identity.js';
 import type { ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { theme, glyph, formatDuration } from '../core/ui.js';
@@ -337,6 +338,7 @@ export class Supervisor {
 
     managed.child = spawned.child;
     managed.runtime.pid = spawned.pid;
+    managed.runtime.identity = processIdentity(spawned.pid);
     this.persist();
 
     const label = config.label;
@@ -364,6 +366,7 @@ export class Supervisor {
       managed.runtime.exitCode = code;
       managed.runtime.signal = signal;
       managed.runtime.pid = undefined;
+      managed.runtime.identity = undefined;
       exit.resolve({ code, signal });
     });
 
@@ -451,7 +454,7 @@ export class Supervisor {
       // for the same failure.
       this.options.logger.note(config.id, `readiness failed: ${outcome.reason}; stopping`);
       managed.stopping = true;
-      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs });
+      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity });
     }
 
     const exitedNonZero = !stillAlive;
@@ -528,7 +531,7 @@ export class Supervisor {
       }
 
       managed.stopping = true;
-      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs });
+      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity });
       this.setStatus(config.id, 'stopped', result.forced ? 'force killed after grace period' : 'stopped');
       this.log(
         result.forced

@@ -1,3 +1,4 @@
+import { processIdentity } from './identity.js';
 import { execFile } from 'node:child_process';
 
 /**
@@ -12,6 +13,7 @@ import { execFile } from 'node:child_process';
  */
 export interface DiscoveredSupervisor {
   pid: number;
+  identity?: string | undefined;
   projectName: string;
   commandLine: string;
 }
@@ -47,7 +49,7 @@ async function discoverWindows(): Promise<DiscoveredSupervisor[]> {
   // `wmic` is deprecated and absent on current Windows builds.
   const script =
     "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | " +
-    'Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress';
+    "Select-Object ProcessId,CommandLine,@{Name='Birth';Expression={$_.CreationDate.ToUniversalTime().Ticks.ToString()}} | ConvertTo-Json -Compress";
 
   const stdout = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], 15_000);
   if (!stdout) return [];
@@ -65,13 +67,13 @@ async function discoverWindows(): Promise<DiscoveredSupervisor[]> {
 
   for (const row of rows) {
     if (typeof row !== 'object' || row === null) continue;
-    const { ProcessId, CommandLine } = row as { ProcessId?: unknown; CommandLine?: unknown };
-    if (typeof ProcessId !== 'number' || typeof CommandLine !== 'string') continue;
+    const { ProcessId, CommandLine, Birth } = row as { ProcessId?: unknown; CommandLine?: unknown; Birth?: unknown };
+    if (typeof ProcessId !== 'number' || typeof CommandLine !== 'string' || typeof Birth !== 'string' || !/^\d+$/.test(Birth)) continue;
     if (!CommandLine.includes(SUPERVISE_MARKER)) continue;
 
     const projectName = extractProjectName(CommandLine);
     if (!projectName) continue;
-    results.push({ pid: ProcessId, projectName, commandLine: CommandLine });
+    results.push({ pid: ProcessId, projectName, commandLine: CommandLine, identity: "windows:" + Birth.slice(0, -1) + "0" });
   }
 
   return results;
@@ -104,5 +106,11 @@ async function discoverPosix(): Promise<DiscoveredSupervisor[]> {
 export async function discoverSupervisors(): Promise<DiscoveredSupervisor[]> {
   const found = process.platform === 'win32' ? await discoverWindows() : await discoverPosix();
   // Never report ourselves, which matters when a supervisor runs this scan.
-  return found.filter((entry) => entry.pid !== process.pid);
+  const candidates = found.filter(entry => entry.pid !== process.pid);
+  if (process.platform === 'win32') return candidates;
+  const identified = candidates.map(entry => ({ ...entry, identity: processIdentity(entry.pid) }));
+  const confirmed = await discoverPosix();
+  return identified.filter(entry => entry.identity !== undefined &&
+    confirmed.some(current => current.pid === entry.pid && current.commandLine === entry.commandLine));
+
 }

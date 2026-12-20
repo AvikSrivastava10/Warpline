@@ -1,6 +1,7 @@
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { isPidAlive } from '../state/runtime.js';
+import { matchesProcess, processIdentity } from './identity.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -134,9 +135,11 @@ export interface TerminateResult {
  */
 export async function terminateTree(
   pid: number | undefined,
-  options: { graceMs?: number } = {},
+  options: { graceMs?: number; identity?: string | undefined } = {},
 ): Promise<TerminateResult> {
   if (pid === undefined || !isPidAlive(pid)) return { exited: true, forced: false };
+  const identity = Object.hasOwn(options, "identity") ? options.identity : processIdentity(pid);
+  if (!identity || (Object.hasOwn(options, "identity") && !matchesProcess(pid, identity))) return { exited: true, forced: false };
   const graceMs = options.graceMs ?? 8000;
 
   if (isWindows) {
@@ -150,6 +153,7 @@ export async function terminateTree(
       return { exited: true, forced: false };
     }
 
+    if (!matchesProcess(pid, identity)) return { exited: true, forced: false };
     await execQuiet('taskkill', ['/PID', String(pid), '/T', '/F']);
     const exited = await waitForExit(pid, 3000);
     return { exited, forced: true };
@@ -158,6 +162,7 @@ export async function terminateTree(
   signalTree(pid, 'SIGTERM');
   if (await waitForExit(pid, graceMs)) return { exited: true, forced: false };
 
+  if (!matchesProcess(pid, identity)) return { exited: true, forced: false };
   signalTree(pid, 'SIGKILL');
   const exited = await waitForExit(pid, 3000);
   return { exited, forced: true };
@@ -181,6 +186,7 @@ export function runToCompletion(
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+    const identity = options.timeoutMs ? processIdentity(child.pid) : undefined;
     let output = '';
     let settled = false;
 
@@ -195,7 +201,7 @@ export function runToCompletion(
 
     const timer = options.timeoutMs
       ? setTimeout(() => {
-          void terminateTree(child.pid, { graceMs: 2000 });
+          void terminateTree(child.pid, { graceMs: 2000, identity });
           if (!settled) {
             settled = true;
             resolve({ code: null, signal: 'SIGTERM', output: output + '\n[warpline] timed out' });

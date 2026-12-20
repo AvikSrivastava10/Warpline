@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import { processIdentity } from '../src/proc/identity.js';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -43,6 +45,23 @@ describe('compiled CLI', () => {
     const result = cli(['exec', '--quiet', '--env', 'EXIT_CODE=7', '--', process.execPath, 'job.cjs']);
     expect(result.status).toBe(7);
   });
+  it('down never terminates an unrelated live PID from a stale snapshot', () => {
+    const file = path.join(home, 'state', 'integration.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({
+      version: 1, name: 'integration', root, configFile: path.join(root, 'warpline.yml'),
+      mode: 'detached', startedAt: 0, supervisorPid: process.pid,
+      supervisorIdentity: 'stale-supervisor',
+      processes: {
+        job: { id: 'job', label: 'job', status: 'ready', pid: process.pid,
+          identity: 'stale-child', ports: [] },
+      },
+    }));
+    expect(processIdentity(process.pid)).toBeDefined();
+    expect(JSON.parse(cli(['status', '--json']).stdout).running).toBe(false);
+    expect(cli(['down', '--force']).status).toBe(0);
+    expect(processIdentity(process.pid)).toBeDefined();
+  }, 15_000);
   it('rejects invalid process selection', () => {
     expect(cli(['up', '--only', 'missing']).status).not.toBe(0);
   });

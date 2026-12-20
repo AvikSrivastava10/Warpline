@@ -170,8 +170,8 @@ export async function runStatus(argv: string[]): Promise<number> {
         processes: info
           ? Object.values(info.state.processes).map((proc) => ({
               id: proc.id,
-              status: proc.status,
-              pid: proc.pid ?? null,
+              status: info.vanished.includes(proc) ? 'stopped' : proc.status,
+              pid: info.vanished.includes(proc) ? null : proc.pid ?? null,
               ports: proc.ports,
               restarts: proc.restarts,
               startedAt: proc.startedAt ?? null,

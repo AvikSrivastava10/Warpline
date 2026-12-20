@@ -1,8 +1,9 @@
 import { flagBool, flagList, parseArgs, renderFlagHelp, type FlagSpecs } from '../core/args.js';
 import { glyph, out, theme } from '../core/ui.js';
+import { matchesProcess } from '../proc/identity.js';
 import { terminateTree } from '../proc/spawn.js';
 import { shutdownOrder } from '../proc/graph.js';
-import { clearRuntime, inspectRuntime, isPidAlive, writeRuntime } from '../state/runtime.js';
+import { clearRuntime, inspectRuntime, writeRuntime } from '../state/runtime.js';
 import { resolveProjectLoosely } from './context.js';
 
 export const downFlags: FlagSpecs = {
@@ -39,8 +40,8 @@ async function stopProject(
   }
 
   const wanted = new Set(options.only);
-  const candidates = Object.values(info.state.processes).filter(
-    (proc) => (wanted.size === 0 || wanted.has(proc.id)) && isPidAlive(proc.pid),
+  const candidates = info.live.filter(
+    (proc) => (wanted.size === 0 || wanted.has(proc.id)),
   );
 
   if (candidates.length === 0) {
@@ -61,11 +62,12 @@ async function stopProject(
   let forced = 0;
 
   for (const proc of order) {
-    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000 });
+    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity });
     const entry = info.state.processes[proc.id];
     if (entry) {
       entry.status = 'stopped';
       entry.pid = undefined;
+      entry.identity = undefined;
       entry.message = result.forced ? 'force killed' : 'stopped by warpline down';
     }
     if (result.exited) stopped += 1;
@@ -77,11 +79,11 @@ async function stopProject(
     );
   }
 
-  const stillAlive = Object.values(info.state.processes).some((proc) => isPidAlive(proc.pid));
+  const stillAlive = Object.values(info.state.processes).some((proc) => matchesProcess(proc.pid, proc.identity));
 
   // A detached supervisor with no children left should not linger.
-  if (!stillAlive && isPidAlive(info.state.supervisorPid) && info.state.supervisorPid !== process.pid) {
-    await terminateTree(info.state.supervisorPid, { graceMs: 3000 });
+  if (!stillAlive && matchesProcess(info.state.supervisorPid, info.state.supervisorIdentity) && info.state.supervisorPid !== process.pid) {
+    await terminateTree(info.state.supervisorPid, { graceMs: 3000, identity: info.state.supervisorIdentity });
   }
 
   if (stillAlive) writeRuntime(info.state);
@@ -107,7 +109,7 @@ async function stopOrphans(force: boolean): Promise<number> {
     const info = inspectRuntime(entry.projectName);
     // An orphan is a live supervisor that state either does not know about, or
     // records under a different PID.
-    return !info || info.state.supervisorPid !== entry.pid;
+    return !info || info.state.supervisorPid !== entry.pid || info.state.supervisorIdentity !== entry.identity;
   });
 
   if (orphans.length === 0) {
@@ -120,7 +122,7 @@ async function stopOrphans(force: boolean): Promise<number> {
     out.write(
       `${theme.warn(glyph.warn)} orphaned supervisor for ${theme.bold(orphan.projectName)} ${theme.dim(`(pid ${orphan.pid})`)}`,
     );
-    const result = await terminateTree(orphan.pid, { graceMs: force ? 0 : 5000 });
+    const result = await terminateTree(orphan.pid, { graceMs: force ? 0 : 5000, identity: orphan.identity });
     if (result.exited) {
       out.write(`${theme.ok(glyph.ok)} stopped ${theme.dim(`pid ${orphan.pid}`)}`);
       clearRuntime(orphan.projectName);

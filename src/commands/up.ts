@@ -1,3 +1,4 @@
+import { matchesProcess, processIdentity } from '../proc/identity.js';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { claimProject, liveProjectOwner } from '../state/ownership.js';
@@ -16,6 +17,7 @@ import { ProcessLogger } from '../proc/logger.js';
 import { Supervisor } from '../proc/supervisor.js';
 import {
   inspectRuntime,
+  readRuntime,
   isPidAlive,
   type ProcessRuntime,
   type ProjectRuntime,
@@ -116,7 +118,7 @@ async function preflightPorts(
   }
 
   if (options.killPort) {
-    const targets = conflicts.filter((conflict) => conflict.pid !== undefined);
+    const targets = conflicts.filter((conflict) => conflict.pid !== undefined).map(conflict => ({ ...conflict, identity: processIdentity(conflict.pid) }));
     if (targets.length === 0) {
       throw new WarplineError('Could not identify which process holds the port, so --kill-port cannot help', {
         hint: 'Stop it manually, or pass --force to start anyway.',
@@ -132,7 +134,7 @@ async function preflightPorts(
     }
 
     for (const target of targets) {
-      const result = await terminateTree(target.pid, { graceMs: 5000 });
+      const result = await terminateTree(target.pid, { graceMs: 5000, identity: target.identity });
       if (!result.exited) {
         out.warn(`could not stop the process on port ${target.port}`);
         continue;
@@ -290,15 +292,15 @@ export async function runUp(argv: string[]): Promise<number> {
  */
 async function stopSupervisor(state: ProjectRuntime): Promise<void> {
   const pid = state.supervisorPid;
-  if (pid === process.pid || !isPidAlive(pid)) return;
-  await terminateTree(pid, { graceMs: 5000 });
+  if (pid === process.pid || !matchesProcess(pid, state.supervisorIdentity)) return;
+  await terminateTree(pid, { graceMs: 5000, identity: state.supervisorIdentity });
 }
 
 async function stopLiveProcesses(live: ProcessRuntime[]): Promise<void> {
   // Reverse recorded order approximates reverse dependency order well enough
   // for a stop-before-restart, and does not require the config to be loadable.
   for (const proc of [...live].reverse()) {
-    await terminateTree(proc.pid, { graceMs: 8000 });
+    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity });
   }
 }
 
@@ -453,6 +455,7 @@ async function startDetached(
   const timeoutMs = (flagNumber(parsed, 'timeout') ?? 120) * 1000;
   const deadline = Date.now() + timeoutMs;
   const expected = new Set(processes.map((proc) => proc.id));
+  const childIdentity = processIdentity(child.pid);
 
   // Poll the state file the supervisor writes. Polling rather than IPC keeps
   // the supervisor independent of its launcher: it behaves identically whether
@@ -461,7 +464,7 @@ async function startDetached(
 
   for (;;) {
     await sleep(250);
-    const info = inspectRuntime(name);
+    const state = readRuntime(name);
 
     // Only trust state written by the supervisor this call launched. Clearing the
     // file up front is not enough on its own: a foreign supervisor that still owns
@@ -469,10 +472,10 @@ async function startDetached(
     // its processes as though they were ours -- which is how `up --restart -d`
     // came to announce success while the replacement supervisor had already
     // refused to start.
-    const isOurs = info !== undefined && info.state.supervisorPid === child.pid;
+    const isOurs = state !== undefined && state.supervisorPid === child.pid && state.supervisorIdentity === childIdentity && childIdentity !== undefined;
 
-    if (info && isOurs) {
-      const entries = Object.values(info.state.processes).filter((proc) => expected.has(proc.id));
+    if (state && isOurs) {
+      const entries = Object.values(state.processes).filter((proc) => expected.has(proc.id));
       const settled = entries.filter((proc) => settledStatuses.has(proc.status));
 
       if (entries.length > 0 && settled.length === entries.length) {
@@ -504,11 +507,11 @@ async function startDetached(
     // during startup, or it refused because another supervisor already owns this
     // project. Both are explained in its log, and neither may be reported as
     // success merely because a state file exists.
-    if (!isPidAlive(child.pid)) {
+    if (child.exitCode !== null || child.signalCode !== null || !isPidAlive(child.pid)) {
       const owner = liveProjectOwner(name);
       const foreignPid = owner !== child.pid && owner !== undefined
         ? owner
-        : info && !isOurs ? info.state.supervisorPid : undefined;
+        : state && !isOurs && matchesProcess(state.supervisorPid, state.supervisorIdentity) ? state.supervisorPid : undefined;
 
       if (foreignPid !== undefined && isPidAlive(foreignPid)) {
         throw new WarplineError(

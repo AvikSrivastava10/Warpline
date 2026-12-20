@@ -147,16 +147,13 @@ describe('readiness gating', () => {
       ].join('\n'),
     );
 
-    const startedAt = Date.now();
     await withSupervisor(config, ({ outcome, supervisor }) => {
       expect(outcome.ok).toBe(false);
       expect(supervisor.runtime.processes.web?.status).toBe('failed');
       expect(outcome.failures[0]?.reason).toMatch(/did not respond/);
+      expect(supervisor.runtime.processes.web?.restarts).toBe(0);
     });
 
-    // A live process that never becomes ready is not retried, because retrying
-    // would just wait the same budget again for the same failure.
-    expect(Date.now() - startedAt).toBeLessThan(6000);
   }, 30_000);
 });
 
@@ -341,18 +338,18 @@ describe('what the child process actually receives', () => {
     );
     fs.writeFileSync(`${root}/.env`, 'FROM_FILE=from-the-env-file\n', 'utf8');
 
+    let logFile = '';
     await withSupervisor(config, ({ outcome, supervisor }) => {
       expect(outcome.ok).toBe(true);
-
-      const logFile = supervisor.runtime.processes.web?.logFile as string;
-      const output = readLogTail(logFile, 40).join('\n');
-
-      expect(output).toContain(`PORT=${port}`);
-      expect(output).toContain('WARPLINE=1');
-      expect(output).toContain('WARPLINE_PROJECT=envcheck');
-      expect(output).toContain('WARPLINE_PROCESS=web');
-      expect(output).toContain('FROM_FILE=from-the-env-file');
+      logFile = supervisor.runtime.processes.web?.logFile as string;
     });
+    const output = readLogTail(logFile, 40).join('\n');
+
+    expect(output).toContain(`PORT=${port}`);
+    expect(output).toContain('WARPLINE=1');
+    expect(output).toContain('WARPLINE_PROJECT=envcheck');
+    expect(output).toContain('WARPLINE_PROCESS=web');
+    expect(output).toContain('FROM_FILE=from-the-env-file');
   }, 30_000);
 
   it('writes captured output to a log file that outlives the run', async () => {

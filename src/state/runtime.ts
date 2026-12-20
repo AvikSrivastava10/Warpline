@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { matchesProcess, processIdentity } from '../proc/identity.js';
 import { paths } from '../core/paths.js';
 import { readJsonSafe, writeJsonAtomic } from '../core/fsx.js';
 
@@ -21,6 +22,7 @@ export interface ProcessRuntime {
   cwd: string;
   kind: 'service' | 'task';
   pid: number | undefined;
+  identity?: string | undefined;
   status: ProcessStatus;
   startedAt: number | undefined;
   readyAt: number | undefined;
@@ -42,6 +44,7 @@ export interface ProjectRuntime {
   startedAt: number;
   /** PID of the warpline process supervising these children. */
   supervisorPid: number;
+  supervisorIdentity?: string | undefined;
   processes: Record<string, ProcessRuntime>;
 }
 
@@ -106,7 +109,7 @@ export function inspectRuntime(name: string): LiveRuntime | undefined {
 
   for (const proc of Object.values(state.processes)) {
     if (!ACTIVE_STATUSES.has(proc.status)) continue;
-    if (isPidAlive(proc.pid)) live.push(proc);
+    if (matchesProcess(proc.pid, proc.identity)) live.push(proc);
     else vanished.push(proc);
   }
 
@@ -114,7 +117,7 @@ export function inspectRuntime(name: string): LiveRuntime | undefined {
     state,
     live,
     vanished,
-    supervisorAlive: isPidAlive(state.supervisorPid),
+    supervisorAlive: matchesProcess(state.supervisorPid, state.supervisorIdentity),
   };
 }
 
@@ -138,6 +141,7 @@ export function reconcileRuntime(name: string): LiveRuntime | undefined {
     if (!entry) continue;
     entry.status = 'stopped';
     entry.pid = undefined;
+    entry.identity = undefined;
     entry.message = entry.message ?? 'process is gone (machine restarted, or it was killed outside warpline)';
   }
   writeRuntime(info.state);
@@ -159,6 +163,7 @@ export function createRuntime(input: {
     mode: input.mode,
     startedAt: Date.now(),
     supervisorPid: process.pid,
+    supervisorIdentity: processIdentity(process.pid),
     processes: {},
   };
 }
