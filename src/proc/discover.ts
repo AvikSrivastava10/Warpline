@@ -49,7 +49,7 @@ async function discoverWindows(): Promise<DiscoveredSupervisor[]> {
   // `wmic` is deprecated and absent on current Windows builds.
   const script =
     "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | " +
-    "Select-Object ProcessId,CommandLine,@{Name='Birth';Expression={$_.CreationDate.ToUniversalTime().Ticks.ToString()}} | ConvertTo-Json -Compress";
+    "Select-Object ProcessId,CommandLine,@{Name='Birth';Expression={$_.CreationDate.ToUniversalTime().ToFileTimeUtc().ToString()}} | ConvertTo-Json -Compress";
 
   const stdout = await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], 15_000);
   if (!stdout) return [];

@@ -2,6 +2,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { isPidAlive } from '../state/runtime.js';
 import { matchesProcess, processIdentity } from './identity.js';
+import { openTarget, processTree } from './native-process.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -84,40 +85,9 @@ export function buildShellCommand(argv: string[]): string {
 }
 
 function execQuiet(command: string, args: string[], timeoutMs = 5000): Promise<void> {
-  return new Promise((resolve) => {
-    try {
-      execFile(command, args, { timeout: timeoutMs, windowsHide: true }, () => resolve());
-    } catch {
-      resolve();
-    }
+  return new Promise(resolve => {
+    execFile(command, args, { timeout: timeoutMs, windowsHide: true }, () => resolve());
   });
-}
-
-/** Signals a PID and, where supported, everything in its process group. */
-function signalTree(pid: number, signal: NodeJS.Signals): void {
-  if (isWindows) return; // Windows has no signals; handled by taskkill.
-  try {
-    // Negative PID targets the whole process group.
-    process.kill(-pid, signal);
-    return;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== 'ESRCH' && code !== 'EPERM') return;
-  }
-  try {
-    process.kill(pid, signal);
-  } catch {
-    /* already gone */
-  }
-}
-
-async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (!isPidAlive(pid)) return true;
-    await sleep(50);
-  }
-  return !isPidAlive(pid);
 }
 
 export interface TerminateResult {
@@ -138,34 +108,31 @@ export async function terminateTree(
   options: { graceMs?: number; identity?: string | undefined } = {},
 ): Promise<TerminateResult> {
   if (pid === undefined || !isPidAlive(pid)) return { exited: true, forced: false };
-  const identity = Object.hasOwn(options, "identity") ? options.identity : processIdentity(pid);
-  if (!identity || (Object.hasOwn(options, "identity") && !matchesProcess(pid, identity))) return { exited: true, forced: false };
-  const graceMs = options.graceMs ?? 8000;
-
-  if (isWindows) {
-    // Without /F, taskkill sends a close request that GUI apps and cmd.exe
-    // honour but console programs like node generally ignore. Waiting the full
-    // grace period for a reply that will not come would add seconds to every
-    // `warpline down`, so the polite phase gets a short window and then escalates.
-    const politeMs = Math.min(graceMs, 1500);
-    await execQuiet('taskkill', ['/PID', String(pid), '/T']);
-    if (politeMs > 0 && (await waitForExit(pid, politeMs))) {
-      return { exited: true, forced: false };
+  const identity = Object.hasOwn(options, 'identity') ? options.identity : processIdentity(pid);
+  if (!identity || !matchesProcess(pid, identity)) return { exited: true, forced: false };
+  const root = openTarget(pid, identity);
+  if (!root) return { exited: !matchesProcess(pid, identity), forced: false };
+  const targets = [{ pid, target: root }];
+  try {
+    for (const child of processTree(pid)) {
+      if (child.pid === pid || child.pid === process.pid) continue;
+      const target = openTarget(child.pid, child.identity);
+      if (target) targets.push({ pid: child.pid, target });
     }
-
     if (!matchesProcess(pid, identity)) return { exited: true, forced: false };
-    await execQuiet('taskkill', ['/PID', String(pid), '/T', '/F']);
-    const exited = await waitForExit(pid, 3000);
-    return { exited, forced: true };
+    const gone = () => targets.every(entry => !matchesProcess(entry.pid, entry.target.identity));
+    // Stop the supervisor/root first so it cannot respawn children during teardown.
+    for (const entry of targets) entry.target.signal(isWindows);
+    const deadline = Date.now() + (isWindows ? 3000 : options.graceMs ?? 8000);
+    while (!gone() && Date.now() < deadline) await sleep(50);
+    if (gone()) return { exited: true, forced: isWindows };
+    for (const entry of targets) entry.target.signal(true);
+    const finalDeadline = Date.now() + 3000;
+    while (!gone() && Date.now() < finalDeadline) await sleep(50);
+    return { exited: gone(), forced: true };
+  } finally {
+    for (const entry of targets) entry.target.close();
   }
-
-  signalTree(pid, 'SIGTERM');
-  if (await waitForExit(pid, graceMs)) return { exited: true, forced: false };
-
-  if (!matchesProcess(pid, identity)) return { exited: true, forced: false };
-  signalTree(pid, 'SIGKILL');
-  const exited = await waitForExit(pid, 3000);
-  return { exited, forced: true };
 }
 
 /**

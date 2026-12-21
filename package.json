@@ -1,5 +1,5 @@
 {
-  "name": "warpline",
+  "name": "@aviksrivastava10/warpline",
   "version": "0.1.0",
   "description": "Save and restore your whole project working context - directory, multi-process dev servers, and env - under one memorable name. Terminal-native, tmux-free, cross-platform.",
   "keywords": [
@@ -48,6 +48,7 @@
     "pretest": "npm run build"
   },
   "dependencies": {
+    "koffi": "3.5.1",
     "picocolors": "1.1.1",
     "yaml": "2.9.0"
   },
@@ -63,5 +64,8 @@
   "bugs": {
     "url": "https://github.com/AvikSrivastava10/Warpline/issues"
   },
-  "homepage": "https://github.com/AvikSrivastava10/Warpline#readme"
+  "homepage": "https://github.com/AvikSrivastava10/Warpline#readme",
+  "publishConfig": {
+    "access": "public"
+  }
 }
