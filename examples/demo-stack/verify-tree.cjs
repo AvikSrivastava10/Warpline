@@ -38,6 +38,11 @@ async function waitFor(predicate) {
     "process.on('SIGTERM',()=>{leaf();setTimeout(()=>process.exit(0),50)});",
     "setInterval(leaf,100);",
   ].join('\n'));
+  fs.writeFileSync(path.join(root,'orphan.cjs'), [
+    "const {spawn}=require('child_process');",
+    "const env={...process.env}; if(process.platform==='linux') delete env.STACKTETHER_TREE_TOKEN;",
+    "const leaf=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore',env});leaf.unref();",
+  ].join('\n'));
   unrelated=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
   const original=processIdentity(unrelated.pid);
   try {
@@ -52,6 +57,17 @@ async function waitFor(predicate) {
     assert.equal(status().running,false);
     assert.equal(processIdentity(unrelated.pid),original);
     console.log('PASS detached descendants, repeated spawning during shutdown, unrelated process preserved');
+    if (process.platform === 'linux') {
+      fs.writeFileSync(path.join(root,'pids'),'');
+      fs.writeFileSync(path.join(root,'stacktether.yml'),
+        'name: tree-test\nprocesses:\n  orphan:\n    command: node orphan.cjs\n    kind: task\n');
+      cli('up');
+      await waitFor(()=>fs.readFileSync(path.join(root,'pids'),'utf8').trim().length>0);
+      const orphanPid=Number(fs.readFileSync(path.join(root,'pids'),'utf8').trim());
+      assert.equal(processIdentity(orphanPid),undefined,'double-forked orphan survived command completion');
+      console.log('PASS Linux orphan adopted and terminated after its original parent exited');
+      fs.writeFileSync(path.join(root,'stacktether.yml'), 'name: tree-test\nprocesses:\n  root: node parent.cjs\n');
+    }
     if (process.platform === 'linux') console.log('PASS Linux detached descendants with tracking identifier stripped');
   } finally {
     try { cli('down','--force'); } catch(e) { console.error(e.message); }
