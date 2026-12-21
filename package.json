@@ -1,6 +1,6 @@
 {
   "name": "@aviksrivastava10/warpline",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Save and restore your whole project working context - directory, multi-process dev servers, and env - under one memorable name. Terminal-native, tmux-free, cross-platform.",
   "keywords": [
     "cli",
