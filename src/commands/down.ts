@@ -79,6 +79,7 @@ async function stopProject(
     if (!result.exited) throw new Error('Could not stop ' + proc.id + '; retry after inspecting status');
     const entry = info.state.processes[proc.id];
     if (entry) {
+      entry.container = false;
       entry.status = 'stopped';
       entry.pid = undefined;
       entry.identity = undefined;
@@ -93,7 +94,7 @@ async function stopProject(
     );
   }
 
-  const stillAlive = Object.values(info.state.processes).some((proc) => matchesProcess(proc.pid, proc.identity));
+  const stillAlive = Object.values(info.state.processes).some((proc) => proc.container || matchesProcess(proc.pid, proc.identity));
 
   // A detached supervisor with no children left should not linger.
   if (!stillAlive && matchesProcess(info.state.supervisorPid, info.state.supervisorIdentity) && info.state.supervisorPid !== process.pid) {

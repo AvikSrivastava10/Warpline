@@ -1,3 +1,4 @@
+import { removeContainer } from './container.js';
 import { processIdentity } from './identity.js';
 import type { ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
@@ -385,6 +386,9 @@ export class Supervisor {
       if (managed.child === spawned.child) {
         managed.runtime.exitCode = code;
         managed.runtime.signal = signal;
+        if (managed.runtime.container && managed.runtime.token && removeContainer(managed.runtime.token)) {
+          managed.runtime.container = false;
+        }
         managed.runtime.pid = undefined;
         managed.runtime.identity = undefined;
       }
@@ -438,7 +442,7 @@ export class Supervisor {
       }
 
       const crashed = info.code !== 0;
-      const willRestart = this.shouldRestart(managed, crashed);
+      const willRestart = !managed.runtime.container && this.shouldRestart(managed, crashed);
       const how = info.signal ? `signal ${info.signal}` : `exit code ${info.code ?? 'unknown'}`;
 
       if (willRestart) {
@@ -488,7 +492,7 @@ export class Supervisor {
     }
 
     const exitedNonZero = !stillAlive;
-    if (exitedNonZero && this.shouldRestart(managed, true) && !this.shuttingDown) {
+    if (exitedNonZero && !managed.runtime.container && this.shouldRestart(managed, true) && !this.shuttingDown) {
       managed.attempt += 1;
       managed.runtime.restarts += 1;
       const delay = this.backoffFor(managed);
@@ -557,7 +561,7 @@ export class Supervisor {
       // can observe the shutdown instead of hanging.
       managed.ready.resolve(false);
 
-      if (pid === undefined) {
+      if (pid === undefined && !managed.runtime.container) {
         if (managed.runtime.status === 'pending' || managed.runtime.status === 'starting') {
           this.setStatus(config.id, 'stopped', `never started (${reason})`);
         }
@@ -570,6 +574,7 @@ export class Supervisor {
         this.setStatus(config.id, 'failed', 'process did not exit during shutdown');
         continue;
       }
+      managed.runtime.container = false;
       this.setStatus(config.id, 'stopped', result.forced ? 'force killed after grace period' : 'stopped');
       this.log(
         result.forced

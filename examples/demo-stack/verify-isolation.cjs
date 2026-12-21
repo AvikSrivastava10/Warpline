@@ -4,14 +4,19 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const root = fs.mkdtempSync(path.join(process.cwd(), '.tmp-isolation-'));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.tmp-isolation-')));
 const home = path.join(root,'home');
 const bin = path.resolve(__dirname,'../../dist/bin.js');
 const env = {...process.env, WARPLINE_HOME:home, NO_COLOR:'1'};
 const image = process.env.WARPLINE_TEST_IMAGE || 'python:3.12-bookworm';
 function cli(...args) {
   const r=spawnSync(process.execPath,[bin,...args],{cwd:root,env,encoding:'utf8',timeout:90000});
-  assert.ifError(r.error); assert.equal(r.status,0,r.stdout+r.stderr); return r.stdout;
+  assert.ifError(r.error);
+  if (r.status !== 0 && args[0] === 'up') {
+    const logs=spawnSync(process.execPath,[bin,'logs'],{cwd:root,env,encoding:'utf8',timeout:15000});
+    console.error(logs.stdout,logs.stderr);
+  }
+  assert.equal(r.status,0,r.stdout+r.stderr); return r.stdout;
 }
 function docker(...args) {
   return spawnSync('docker',args,{encoding:'utf8',timeout:30000});
@@ -52,6 +57,14 @@ try {
   assert.ok(!names().includes(owned),'container survived shutdown');
   assert.equal(JSON.parse(cli('status','--json')).running,false);
   console.log('PASS detached environment-cleared process contained across restart and shutdown');
+  cli('up','--detach','--timeout','60');
+  const killed=JSON.parse(fs.readFileSync(path.join(home,'state','isolated-demo.json'),'utf8'));
+  owned='warpline-'+killed.processes.web.token;
+  assert.ok(names().includes(owned));
+  process.kill(killed.processes.web.pid, 'SIGKILL');
+  cli('down','--force');
+  assert.ok(!names().includes(owned),'container survived abrupt worker death');
+  console.log('PASS container removed after abrupt worker death');
   fs.writeFileSync(path.join(root,'warpline.yml'), [
     'name: isolated-demo','processes:','  task:','    image: '+image,
     '    command: python task.py','    kind: task'

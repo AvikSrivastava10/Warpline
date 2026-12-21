@@ -110,6 +110,12 @@ export function inspectRuntime(name: string): LiveRuntime | undefined {
   const vanished: ProcessRuntime[] = [];
 
   for (const proc of Object.values(state.processes)) {
+    // A container whose removal has not been confirmed remains actionable even
+    // after its host worker is gone.
+    if (proc.container && proc.token) {
+      live.push(proc);
+      continue;
+    }
     if (!ACTIVE_STATUSES.has(proc.status)) continue;
     if (matchesProcess(proc.pid, proc.identity)) live.push(proc);
     else vanished.push(proc);

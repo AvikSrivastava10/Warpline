@@ -257,6 +257,11 @@ export async function runUp(argv: string[]): Promise<number> {
     }
   }
 
+  const owner = liveProjectOwner(name);
+  if (owner !== undefined && !existing?.live.length) {
+    throw new WarplineError(`${name} is already being supervised by pid ${owner}`);
+  }
+
   preflightEnv(config, overrides);
   await preflightPorts(processes, {
     force: flagBool(parsed, 'force'),
@@ -302,7 +307,8 @@ async function stopLiveProcesses(live: ProcessRuntime[]): Promise<void> {
   // Reverse recorded order approximates reverse dependency order well enough
   // for a stop-before-restart, and does not require the config to be loadable.
   for (const proc of [...live].reverse()) {
-    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity, token: proc.token, container: proc.container });
+    const result = await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity, token: proc.token, container: proc.container });
+    if (!result.exited) throw new WarplineError(`Could not stop ${proc.id}; retry with warpline down`);
   }
 }
 
