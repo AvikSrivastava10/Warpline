@@ -8,6 +8,7 @@ const shell = process.argv[3];
 if (!command) throw new Error('Missing worker command');
 if (process.platform === 'win32') containWindowsWorker();
 const child = spawn(command, { shell: shell || true, stdio: 'inherit', windowsHide: true });
+child.once('spawn', () => { if (process.send) process.send({ type: 'command-start' }); });
 let stopping = false;
 const identity = processIdentity(child.pid);
 const token = process.env.STACKTETHER_TREE_TOKEN;

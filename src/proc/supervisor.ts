@@ -360,12 +360,15 @@ export class Supervisor {
     spawned.child.stderr?.on('data', handleOutput);
 
     spawned.child.once('error', (error) => {
+      commandStarted.resolve();
       this.options.logger.note(config.id, `spawn error: ${error.message}`);
       exit.resolve({ code: null, signal: null });
     });
     let commandExited = false;
     const workerClosed = deferred<void>();
+    const commandStarted = deferred<void>();
     spawned.child.on('message', message => {
+      if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'command-start') commandStarted.resolve();
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'command-exit' && 'code' in message && typeof message.code === 'number') {
         commandExited = true;
         exit.resolve({ code: message.code, signal: null });
@@ -373,6 +376,7 @@ export class Supervisor {
     });
     spawned.child.once('close', (code, signal) => {
       workerClosed.resolve();
+      commandStarted.resolve();
       if (managed.child === spawned.child) {
         managed.runtime.exitCode = code;
         managed.runtime.signal = signal;
@@ -383,6 +387,7 @@ export class Supervisor {
     });
 
     if (config.kind === 'service') this.setStatus(config.id, 'running');
+    await commandStarted.promise;
 
     const outcome = await waiter.wait({ exited: exit.promise, aborted: this.abort.signal });
     if (commandExited) await workerClosed.promise;
