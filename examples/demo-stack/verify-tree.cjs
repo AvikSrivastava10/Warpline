@@ -42,6 +42,7 @@ async function waitFor(predicate) {
     "const {spawn}=require('child_process');",
     "const env={...process.env}; if(process.platform==='linux') delete env.STACKTETHER_TREE_TOKEN;",
     "const leaf=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore',env});leaf.unref();",
+    "const fs=require('fs');const timer=setInterval(()=>{if(fs.readFileSync('pids','utf8').trim()) clearInterval(timer)},20);",
   ].join('\n'));
   unrelated=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
   const original=processIdentity(unrelated.pid);
