@@ -128,10 +128,10 @@ Five consecutive local runs of the repository demo stack (three services plus a 
 
 | Operation | Median | Range |
 | --- | ---: | ---: |
-| CLI help | 180 ms | 166–196 ms |
-| Dry-run plan | 493 ms | 451–557 ms |
-| Detached startup | 3.62 s | 3.32–4.21 s |
-| Shutdown | 8.16 s | 7.96–9.12 s |
+| CLI help | 62 ms | 59–83 ms |
+| Dry-run plan | 142 ms | 139–150 ms |
+| Detached startup | 2.52 s | 2.48–2.78 s |
+| Shutdown | 4.35 s | 4.15–4.53 s |
 
 The demo includes two deliberate 450 ms startup delays. These measurements are for one machine and workload, so application startup time, number of services and process cleanup will affect the results.
 
