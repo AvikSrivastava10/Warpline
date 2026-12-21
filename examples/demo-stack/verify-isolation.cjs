@@ -5,6 +5,9 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(process.cwd(), '.tmp-isolation-')));
+// Docker runs without DAC_OVERRIDE, so its root user needs permission to
+// traverse the fixture directory owned by the host runner.
+if (process.platform !== 'win32') fs.chmodSync(root, 0o755);
 const home = path.join(root,'home');
 const bin = path.resolve(__dirname,'../../dist/bin.js');
 const env = {...process.env, WARPLINE_HOME:home, NO_COLOR:'1'};
