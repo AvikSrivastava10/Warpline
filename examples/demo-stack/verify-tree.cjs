@@ -33,7 +33,7 @@ async function waitFor(predicate) {
   fs.writeFileSync(path.join(root,'parent.cjs'), [
     "const {spawn}=require('child_process'); const fs=require('fs');",
     "fs.appendFileSync('pids',process.pid+'\\n');",
-    "function leaf(){const c=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore'});c.unref();}",
+    "function leaf(){const env={...process.env};if(process.platform==='linux') delete env.STACKTETHER_TREE_TOKEN;const c=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore',env});c.unref();}",
     "leaf(); setTimeout(()=>{leaf();console.log('TREE_READY')},300);",
     "process.on('SIGTERM',()=>{leaf();setTimeout(()=>process.exit(0),50)});",
     "setInterval(leaf,100);",
@@ -52,6 +52,7 @@ async function waitFor(predicate) {
     assert.equal(status().running,false);
     assert.equal(processIdentity(unrelated.pid),original);
     console.log('PASS detached descendants, repeated spawning during shutdown, unrelated process preserved');
+    if (process.platform === 'linux') console.log('PASS Linux detached descendants with tracking identifier stripped');
   } finally {
     try { cli('down','--force'); } catch(e) { console.error(e.message); }
     unrelated.kill();

@@ -2,15 +2,17 @@ import { spawn } from 'node:child_process';
 import { containWindowsWorker } from './windows-job.js';
 import { terminateTree } from './spawn.js';
 import { processIdentity } from './identity.js';
+import { becomeSubreaper, reapAdoptedChildren } from './linux-subreaper.js';
 
 const command = process.argv[2];
 const shell = process.argv[3];
 if (!command) throw new Error('Missing worker command');
 if (process.platform === 'win32') containWindowsWorker();
+if (process.platform === 'linux') becomeSubreaper();
 const child = spawn(command, { shell: shell || true, stdio: 'inherit', windowsHide: true });
 child.once('spawn', () => { if (process.send) process.send({ type: 'command-start' }); });
 let stopping = false;
-const identity = processIdentity(child.pid);
+let commandExited = false;
 const token = process.env.STACKTETHER_TREE_TOKEN;
 async function cleanup(code: number) {
   if (stopping) return;
@@ -19,9 +21,12 @@ async function cleanup(code: number) {
   // than the supervisor's settle probe.
   if (process.send) process.send({ type: 'command-exit', code });
   if (process.platform !== 'win32') {
-    await terminateTree(child.pid, { identity, token, graceMs: 0 });
+    const result = await terminateTree(process.pid, { identity: processIdentity(process.pid), token, graceMs: 0, keepRoot: true });
+    if (commandExited) reapAdoptedChildren();
+    if (!result.exited) { console.error('Could not stop every descendant'); code = 1; }
   }
   process.exitCode = code;
+  if (commandExited) reapAdoptedChildren();
   if (process.connected) process.disconnect();
 }
 if (process.platform !== 'win32') {
@@ -33,5 +38,7 @@ child.once('error', error => {
   void cleanup(1);
 });
 child.once('exit', (code, signal) => {
+  commandExited = true;
+  if (stopping) { reapAdoptedChildren(); return; }
   void cleanup(signal ? 1 : code ?? 1);
 });

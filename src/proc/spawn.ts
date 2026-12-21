@@ -108,21 +108,21 @@ export interface TerminateResult {
  */
 export async function terminateTree(
   pid: number | undefined,
-  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined } = {},
+  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined; keepRoot?: boolean } = {},
 ): Promise<TerminateResult> {
   if (pid === undefined) return { exited: true, forced: false };
   const identity = Object.hasOwn(options, 'identity') ? options.identity : processIdentity(pid);
   const root = identity ? openTarget(pid, identity) : undefined;
   if (!root && !options.token) return { exited: !matchesProcess(pid, identity), forced: false };
   const targets = new Map<number, NonNullable<ReturnType<typeof openTarget>>>();
-  if (root) targets.set(pid, root);
+  if (root && !options.keepRoot) targets.set(pid, root);
   const collect = () => {
     const records = [
       ...(root && matchesProcess(pid, identity) ? processTree(pid) : []),
       ...(!isWindows && options.token ? taggedProcesses(options.token) : []),
     ];
     for (const child of records) {
-      if (child.pid === process.pid) continue;
+      if (child.pid === process.pid || (options.keepRoot && child.pid === pid)) continue;
       const previous = targets.get(child.pid);
       if (previous?.identity === child.identity) continue;
       previous?.close();
@@ -135,8 +135,10 @@ export async function terminateTree(
   try {
     // Windows workers are in a private job; killing the worker closes its job.
     collect();
-    for (const target of targets.values()) target.signal(isWindows);
-    const deadline = Date.now() + (isWindows ? 3000 : options.graceMs ?? 8000);
+    if (!isWindows && options.token && !options.keepRoot && root) root.signal(false);
+    else for (const target of targets.values()) target.signal(isWindows);
+    const graceMs = options.graceMs ?? 8000;
+    const deadline = Date.now() + (isWindows ? 3000 : options.token && !options.keepRoot ? Math.max(graceMs, 4000) : graceMs);
     while (!gone() && Date.now() < deadline) await sleep(50);
     // Rescan inherited launch tokens to catch orphaned and late-created descendants.
     // Require two empty scans to avoid declaring success between forks.
@@ -157,6 +159,7 @@ export async function terminateTree(
     return { exited: false, forced };
   } finally {
     for (const target of targets.values()) target.close();
+    if (root && options.keepRoot) root.close();
   }
 }
 
