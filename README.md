@@ -15,7 +15,7 @@ Warpline reads a project's startup recipe, starts its processes, waits for their
 The planned npm package is scoped because the unscoped name is occupied. Once published:
 
 ```sh
-npm install --global @aviksrivastava10/warpline
+npm install --global @aviksrivastava17/warpline
 warpline --version
 ```
 
