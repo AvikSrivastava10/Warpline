@@ -75,7 +75,7 @@ async function stopProject(
   let forced = 0;
 
   for (const proc of order) {
-    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity, token: proc.token });
+    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity, token: proc.token, container: proc.container });
     if (!result.exited) throw new Error('Could not stop ' + proc.id + '; retry after inspecting status');
     const entry = info.state.processes[proc.id];
     if (entry) {

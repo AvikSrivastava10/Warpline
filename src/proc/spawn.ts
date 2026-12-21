@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { matchesProcess, processIdentity } from './identity.js';
+import { removeContainer, type ContainerOptions } from './container.js';
 import { openTarget, processTree, taggedProcesses } from './native-process.js';
 
 const isWindows = process.platform === 'win32';
@@ -14,6 +15,7 @@ export interface SpawnCommandOptions {
   env: Record<string, string>;
   /** Overrides the interpreting shell. Defaults to sh on POSIX, cmd on Windows. */
   shell?: string | undefined;
+  container?: ContainerOptions;
 }
 
 export interface SpawnedProcess {
@@ -47,7 +49,7 @@ export function spawnShellCommand(options: SpawnCommandOptions): SpawnedProcess 
   const worker = existsSync(adjacent) ? adjacent : fileURLToPath(new URL('../../dist/proc/worker.js', import.meta.url));
   const child = spawn(process.execPath, [worker, options.command, options.shell ?? ''], {
     cwd: options.cwd,
-    env: { ...options.env, WARPLINE_TREE_TOKEN: token },
+    env: { ...options.env, WARPLINE_TREE_TOKEN: token, ...(options.container ? { WARPLINE_CONTAINER_CONFIG: JSON.stringify(options.container) } : {}) },
     detached: !isWindows,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -108,12 +110,14 @@ export interface TerminateResult {
  */
 export async function terminateTree(
   pid: number | undefined,
-  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined; keepRoot?: boolean; observed?: () => { pid: number; identity: string }[] } = {},
+  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined; container?: boolean; keepRoot?: boolean; observed?: () => { pid: number; identity: string }[] } = {},
 ): Promise<TerminateResult> {
-  if (pid === undefined) return { exited: true, forced: false };
+
+  if (pid === undefined) return { exited: !options.container || !options.token || removeContainer(options.token), forced: false };
   const identity = Object.hasOwn(options, 'identity') ? options.identity : processIdentity(pid);
   const root = identity ? openTarget(pid, identity) : undefined;
   if (!root && !options.token) return { exited: !matchesProcess(pid, identity), forced: false };
+  if (options.container && options.token && !root) return { exited: removeContainer(options.token), forced: true };
   const targets = new Map<number, NonNullable<ReturnType<typeof openTarget>>>();
   if (root && !options.keepRoot) targets.set(pid, root);
   const collect = () => {
@@ -136,6 +140,7 @@ export async function terminateTree(
   try {
     // Windows workers are in a private job; killing the worker closes its job.
     collect();
+    if (options.container && options.token && !removeContainer(options.token)) return { exited: false, forced: false };
     if (!isWindows && options.token && !options.keepRoot && root) root.signal(false);
     else for (const target of targets.values()) target.signal(isWindows);
     const graceMs = options.graceMs ?? 8000;
@@ -149,7 +154,7 @@ export async function terminateTree(
     while (Date.now() < finalDeadline) {
       collect();
       if (gone()) {
-        if (++empty === 2) return { exited: true, forced };
+        if (++empty === 2) return { exited: !options.container || !options.token || removeContainer(options.token), forced };
       } else {
         empty = 0;
         forced = true;

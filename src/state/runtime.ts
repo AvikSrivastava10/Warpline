@@ -24,6 +24,7 @@ export interface ProcessRuntime {
   pid: number | undefined;
   identity?: string | undefined;
   token?: string | undefined;
+  container?: boolean;
   status: ProcessStatus;
   startedAt: number | undefined;
   readyAt: number | undefined;

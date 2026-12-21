@@ -122,6 +122,21 @@ A project owner record prevents competing launches from running duplicate migrat
 
 If you used the Stacktether development builds, stop those sessions before upgrading. Warpline accepts existing stacktether.yml recipes; rename them to warpline.yml for new work.
 
+## Isolated execution
+
+Set `image` on a process to run it inside a dedicated Linux container instead of on the host. This is the strict process-family option for macOS as well as Windows and Linux. It requires a running Docker engine and an image with the command's runtime installed.
+
+```yaml
+processes:
+  api:
+    image: python:3.12-bookworm
+    command: python -m http.server 8000 --bind 0.0.0.0
+    port: 8000
+    ready: { http: http://127.0.0.1:8000, status: 200 }
+```
+
+The project directory is mounted at /workspace, configured ports are published on loopback, and explicitly contributed environment variables are passed through. Each service gets its own container. Use host.docker.internal on Docker Desktop for access to host services. Container shutdown removes the entire private PID namespace, including children that call setsid or clear their environment. Host-native macOS commands retain the documented tracking limitation. This mode is process lifecycle isolation for trusted development commands, not a security sandbox for untrusted code.
+
 ## Evaluation
 
 Five consecutive local runs of the repository demo stack (three services plus a migration), Windows x64, Node 22.16.0, Intel Core i5-13450HX. Times include CLI startup and the actual readiness/shutdown work.

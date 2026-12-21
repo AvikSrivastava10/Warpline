@@ -302,7 +302,7 @@ async function stopLiveProcesses(live: ProcessRuntime[]): Promise<void> {
   // Reverse recorded order approximates reverse dependency order well enough
   // for a stop-before-restart, and does not require the config to be loadable.
   for (const proc of [...live].reverse()) {
-    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity, token: proc.token });
+    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity, token: proc.token, container: proc.container });
   }
 }
 

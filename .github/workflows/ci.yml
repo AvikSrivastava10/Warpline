@@ -22,3 +22,6 @@ jobs:
       - run: npm test
       - run: node examples/demo-stack/verify.cjs
       - run: node examples/demo-stack/verify-tree.cjs
+      - name: Verify container isolation
+        if: runner.os == 'Linux'
+        run: node examples/demo-stack/verify-isolation.cjs

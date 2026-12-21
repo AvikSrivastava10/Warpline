@@ -48,6 +48,7 @@ interface Managed {
   config: ProcessConfig;
   runtime: ProcessRuntime;
   env: Record<string, string>;
+  containerEnv?: Record<string, string>;
   ready: Deferred<boolean>;
   child: ChildProcess | undefined;
   waiter: ReadinessWaiter | undefined;
@@ -139,6 +140,7 @@ export class Supervisor {
         config: proc,
         runtime,
         env: resolved.values,
+        containerEnv: Object.fromEntries(Object.entries(resolved.values).filter(([key]) => !resolved.origins[key]?.origin.startsWith('shell'))),
         ready: deferred<boolean>(),
         child: undefined,
         waiter: undefined,
@@ -328,6 +330,7 @@ export class Supervisor {
         cwd: config.cwd,
         env: managed.env,
         shell: config.shell,
+        ...(config.image ? { container: { image: config.image, root: this.options.config.root, ports: config.ports, env: { ...managed.containerEnv, ...(config.declaredPort === undefined ? {} : { PORT: String(config.declaredPort) }) } } } : {}),
       });
     } catch (error) {
       const reason = `could not start: ${(error as Error).message}`;
@@ -340,6 +343,7 @@ export class Supervisor {
     managed.child = spawned.child;
     managed.runtime.pid = spawned.pid;
     managed.runtime.token = spawned.token;
+    managed.runtime.container = Boolean(config.image);
     managed.runtime.identity = processIdentity(spawned.pid);
     this.persist();
 
@@ -392,6 +396,12 @@ export class Supervisor {
 
     const outcome = await waiter.wait({ exited: exit.promise, aborted: this.abort.signal });
     if (commandExited) await workerClosed.promise;
+    if (config.image && managed.runtime.exitCode && outcome.ready && config.kind === 'task') {
+      managed.ready.resolve(false);
+      startup.resolve({ id: config.id, ok: false, reason: 'isolated task cleanup failed' });
+      this.setStatus(config.id, 'failed', 'isolated task cleanup failed');
+      return 'done';
+    }
 
     // Shutdown owns termination and final statuses. A cancelled readiness wait
     // must not race it with a second kill or overwrite stopped with failed.
@@ -474,7 +484,7 @@ export class Supervisor {
       // for the same failure.
       this.options.logger.note(config.id, `readiness failed: ${outcome.reason}; stopping`);
       managed.stopping = true;
-      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token });
+      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token, container: managed.runtime.container });
     }
 
     const exitedNonZero = !stillAlive;
@@ -555,7 +565,7 @@ export class Supervisor {
       }
 
       managed.stopping = true;
-      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token });
+      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token, container: managed.runtime.container });
       if (!result.exited) {
         this.setStatus(config.id, 'failed', 'process did not exit during shutdown');
         continue;

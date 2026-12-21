@@ -58,6 +58,8 @@ export type ProcessKind = 'service' | 'task';
 export interface ProcessConfig {
   id: string;
   command: string;
+  /** Explicit Linux container image for isolated execution. */
+  image?: string;
   /** Absolute, already resolved against the project root. */
   cwd: string;
   kind: ProcessKind;

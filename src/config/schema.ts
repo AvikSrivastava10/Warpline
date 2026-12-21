@@ -478,11 +478,17 @@ function parseProcess(
     else problems.add(`${where}.shell must be a path to a shell executable`);
   }
 
+  if (object.image !== undefined && (typeof object.image !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/.test(object.image))) {
+    problems.add(`${where}.image must be a Docker image reference`);
+  }
+  if (object.image !== undefined && ready.kind === 'port' && ready.host && ready.host !== '127.0.0.1' && ready.host !== 'localhost') problems.add(`${where}.ready.host must be loopback for container execution`);
+  if (object.image !== undefined && shell !== undefined) problems.add(`${where}.shell is unsupported for container execution`);
   const label = typeof object.label === 'string' && object.label.trim().length > 0 ? object.label.trim() : id;
 
   return {
     id,
     command: command.trim(),
+    ...(typeof object.image === 'string' ? { image: object.image } : {}),
     cwd,
     kind,
     needs,
