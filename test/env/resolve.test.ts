@@ -9,7 +9,7 @@ import {
   resolveEnv,
   setEnvVar,
 } from '../../src/env/resolve.js';
-import type { WarplineConfig } from '../../src/config/types.js';
+import type { StacktetherConfig } from '../../src/config/types.js';
 import { createTempDir, removeTempDir, setEnv, writeTree, type EnvGuard } from '../helpers/tmpdir.js';
 
 const isWindows = process.platform === 'win32';
@@ -18,7 +18,7 @@ let root: string;
 let guards: EnvGuard[] = [];
 
 beforeEach(() => {
-  root = createTempDir('warpline-resolve-');
+  root = createTempDir('stacktether-resolve-');
   guards = [];
 });
 
@@ -32,9 +32,9 @@ function withEnv(values: Record<string, string | undefined>): void {
 }
 
 /** Writes a fixture and loads it, so resolution runs against a real config. */
-function configFrom(files: Record<string, string>): WarplineConfig {
+function configFrom(files: Record<string, string>): StacktetherConfig {
   writeTree(root, files);
-  return loadConfigFile(path.join(root, 'warpline.yml'));
+  return loadConfigFile(path.join(root, 'stacktether.yml'));
 }
 
 describe('layer precedence', () => {
@@ -43,7 +43,7 @@ describe('layer precedence', () => {
 
     const config = configFrom({
       '.env': 'LAYERED=from-file\n',
-      'warpline.yml': [
+      'stacktether.yml': [
         'name: demo',
         'env:',
         '  files: [.env]',
@@ -68,7 +68,7 @@ describe('layer precedence', () => {
     const config = configFrom({
       '.env': 'SHARED=first\nONLY_FIRST=yes\n',
       '.env.local': 'SHARED=second\n',
-      'warpline.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
     });
 
     const resolved = resolveEnv(config, undefined);
@@ -78,9 +78,9 @@ describe('layer precedence', () => {
   });
 
   it('inherits the shell environment when nothing overrides it', () => {
-    withEnv({ WARPLINE_TEST_INHERITED: 'yes' });
-    const config = configFrom({ 'warpline.yml': 'name: demo\nprocesses:\n  web: x\n' });
-    // Not WARPLINE_-prefixed in a way that survives; see the stripping test below.
+    withEnv({ STACKTETHER_TEST_INHERITED: 'yes' });
+    const config = configFrom({ 'stacktether.yml': 'name: demo\nprocesses:\n  web: x\n' });
+    // Not STACKTETHER_-prefixed in a way that survives; see the stripping test below.
     expect(resolveEnv(config, undefined).values.PATH).toBeDefined();
   });
 });
@@ -89,7 +89,7 @@ describe('expansion', () => {
   it('expands a reference to a value set in an earlier layer', () => {
     const config = configFrom({
       '.env': 'PG_PORT=5432\nDATABASE_URL=postgres://localhost:${PG_PORT}/app\n',
-      'warpline.yml': 'name: demo\nenv:\n  files: [.env]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  files: [.env]\nprocesses:\n  web: x\n',
     });
     expect(resolveEnv(config, undefined).values.DATABASE_URL).toBe('postgres://localhost:5432/app');
   });
@@ -98,7 +98,7 @@ describe('expansion', () => {
     const config = configFrom({
       '.env': 'HOST=localhost\n',
       '.env.local': 'API=http://${HOST}:4000\n',
-      'warpline.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
     });
     expect(resolveEnv(config, undefined).values.API).toBe('http://localhost:4000');
   });
@@ -106,7 +106,7 @@ describe('expansion', () => {
   it('expands inside env.vars against files already loaded', () => {
     const config = configFrom({
       '.env': 'PORT_NUMBER=4000\n',
-      'warpline.yml': [
+      'stacktether.yml': [
         'name: demo',
         'env:',
         '  files: [.env]',
@@ -123,7 +123,7 @@ describe('expansion', () => {
 describe('env files that are missing', () => {
   it('skips a missing optional file and reports it', () => {
     const config = configFrom({
-      'warpline.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  files: [.env, .env.local]\nprocesses:\n  web: x\n',
     });
     const resolved = resolveEnv(config, undefined);
     expect(resolved.missingFiles).toEqual(['.env', '.env.local']);
@@ -132,7 +132,7 @@ describe('env files that are missing', () => {
 
   it('throws when a required file is absent', () => {
     const config = configFrom({
-      'warpline.yml': 'name: demo\nenv:\n  requireFiles: [.env]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  requireFiles: [.env]\nprocesses:\n  web: x\n',
     });
     expect(() => resolveEnv(config, undefined)).toThrow(/Required env file\(s\) missing: \.env/);
   });
@@ -140,7 +140,7 @@ describe('env files that are missing', () => {
   it('is satisfied once the required file exists', () => {
     const config = configFrom({
       '.env': 'OK=1\n',
-      'warpline.yml': 'name: demo\nenv:\n  requireFiles: [.env]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  requireFiles: [.env]\nprocesses:\n  web: x\n',
     });
     expect(resolveEnv(config, undefined).values.OK).toBe('1');
   });
@@ -150,7 +150,7 @@ describe('required variables', () => {
   it('reports a variable that resolves to nothing', () => {
     const config = configFrom({
       '.env': 'PRESENT=yes\nEMPTY=\n',
-      'warpline.yml': [
+      'stacktether.yml': [
         'name: demo',
         'env:',
         '  files: [.env]',
@@ -163,28 +163,28 @@ describe('required variables', () => {
   });
 });
 
-describe('warpline own variables', () => {
-  it('strips inherited WARPLINE_ variables so they never reach a child', () => {
-    // A dev server inheriting WARPLINE_HOME or an internal flag is confusing at
+describe('stacktether own variables', () => {
+  it('strips inherited STACKTETHER_ variables so they never reach a child', () => {
+    // A dev server inheriting STACKTETHER_HOME or an internal flag is confusing at
     // best, so the plumbing is removed before the ambient context is added back.
-    withEnv({ WARPLINE_HOME: root, WARPLINE_DEBUG: '1' });
-    const config = configFrom({ 'warpline.yml': 'name: demo\nprocesses:\n  web: x\n' });
+    withEnv({ STACKTETHER_HOME: root, STACKTETHER_DEBUG: '1' });
+    const config = configFrom({ 'stacktether.yml': 'name: demo\nprocesses:\n  web: x\n' });
 
     const resolved = resolveEnv(config, undefined);
-    expect(resolved.values.WARPLINE_HOME).toBeUndefined();
-    expect(resolved.values.WARPLINE_DEBUG).toBeUndefined();
+    expect(resolved.values.STACKTETHER_HOME).toBeUndefined();
+    expect(resolved.values.STACKTETHER_DEBUG).toBeUndefined();
   });
 
   it('injects the project identity', () => {
-    const config = configFrom({ 'warpline.yml': 'name: demo\nprocesses:\n  web: x\n' });
+    const config = configFrom({ 'stacktether.yml': 'name: demo\nprocesses:\n  web: x\n' });
 
     const forProject = resolveEnv(config, undefined);
-    expect(forProject.values.WARPLINE).toBe('1');
-    expect(forProject.values.WARPLINE_PROJECT).toBe('demo');
-    expect(forProject.values.WARPLINE_PROCESS).toBeUndefined();
+    expect(forProject.values.STACKTETHER).toBe('1');
+    expect(forProject.values.STACKTETHER_PROJECT).toBe('demo');
+    expect(forProject.values.STACKTETHER_PROCESS).toBeUndefined();
 
     const forProcess = resolveEnv(config, config.processes[0]);
-    expect(forProcess.values.WARPLINE_PROCESS).toBe('web');
+    expect(forProcess.values.STACKTETHER_PROCESS).toBe('web');
   });
 });
 
@@ -192,7 +192,7 @@ describe('isolate', () => {
   it('drops everything except the platform baseline', () => {
     withEnv({ SOME_UNRELATED_VARIABLE: 'present' });
     const config = configFrom({
-      'warpline.yml': 'name: demo\nenv:\n  isolate: true\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  isolate: true\nprocesses:\n  web: x\n',
     });
 
     const resolved = resolveEnv(config, undefined);
@@ -204,7 +204,7 @@ describe('isolate', () => {
   it('lets an explicit allowlist back through', () => {
     withEnv({ SOME_UNRELATED_VARIABLE: 'present' });
     const config = configFrom({
-      'warpline.yml': [
+      'stacktether.yml': [
         'name: demo',
         'env:',
         '  isolate: true',
@@ -219,7 +219,7 @@ describe('isolate', () => {
   it('passes everything through for a wildcard', () => {
     withEnv({ SOME_UNRELATED_VARIABLE: 'present' });
     const config = configFrom({
-      'warpline.yml': 'name: demo\nenv:\n  isolate: true\n  passthrough: ["*"]\nprocesses:\n  web: x\n',
+      'stacktether.yml': 'name: demo\nenv:\n  isolate: true\n  passthrough: ["*"]\nprocesses:\n  web: x\n',
     });
     expect(resolveEnv(config, undefined).values.SOME_UNRELATED_VARIABLE).toBe('present');
   });
@@ -229,7 +229,7 @@ describe('provenance', () => {
   it('attributes each value to the layer that set it', () => {
     const config = configFrom({
       '.env': 'FROM_FILE=1\n',
-      'warpline.yml': [
+      'stacktether.yml': [
         'name: demo',
         'env:',
         '  files: [.env]',
@@ -246,8 +246,8 @@ describe('provenance', () => {
     const resolved = resolveEnv(config, config.processes[0], { overrides: { FROM_CLI: '1' } });
 
     expect(resolved.origins.FROM_FILE?.origin).toBe('.env');
-    expect(resolved.origins.FROM_VARS?.origin).toBe('warpline.yml env.vars');
-    expect(resolved.origins.FROM_PROCESS?.origin).toBe('warpline.yml processes.web.env');
+    expect(resolved.origins.FROM_VARS?.origin).toBe('stacktether.yml env.vars');
+    expect(resolved.origins.FROM_PROCESS?.origin).toBe('stacktether.yml processes.web.env');
     expect(resolved.origins.FROM_CLI?.origin).toBe('--env');
     expect(resolved.origins.PATH?.origin).toBe('shell');
   });

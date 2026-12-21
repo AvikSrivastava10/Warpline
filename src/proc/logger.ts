@@ -36,7 +36,7 @@ const PARTIAL_FLUSH_MS = 80;
 
 /**
  * Fans process output out to three places at once: the user's terminal with an
- * aligned colour-coded prefix, a per-process log file for `warpline logs`, and a
+ * aligned colour-coded prefix, a per-process log file for `stacktether logs`, and a
  * small in-memory ring buffer so a crash report can show the last lines that
  * led up to the failure without re-reading the file.
  */
@@ -89,7 +89,7 @@ export class ProcessLogger {
     this.prefixWidth = Math.max(this.prefixWidth, label.length);
 
     const stamp = new Date().toISOString();
-    channel.stream?.write(`\n=== warpline session ${stamp} ===\n`);
+    channel.stream?.write(`\n=== stacktether session ${stamp} ===\n`);
 
     return file;
   }
@@ -128,12 +128,12 @@ export class ProcessLogger {
     }
   }
 
-  /** Emits a Warpline-authored line attributed to a process. */
+  /** Emits a Stacktether-authored line attributed to a process. */
   note(id: string, text: string): void {
     const channel = this.channels.get(id);
     if (!channel) return;
-    this.appendToFile(channel, `[warpline] ${text}\n`);
-    this.emitLine(channel, theme.dim(`[warpline] ${text}`), false);
+    this.appendToFile(channel, `[stacktether] ${text}\n`);
+    this.emitLine(channel, theme.dim(`[stacktether] ${text}`), false);
   }
 
   private emitLine(channel: Channel, line: string, record = true): void {

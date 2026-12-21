@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { paths } from '../core/paths.js';
 import { readJsonSafe, withLock, writeJsonAtomic } from '../core/fsx.js';
-import { WarplineError } from '../core/errors.js';
+import { StacktetherError } from '../core/errors.js';
 import { isUnambiguous, matchName, type Match } from '../core/fuzzy.js';
 
 export const REGISTRY_VERSION = 1;
 
 export interface RegistryEntry {
   name: string;
-  /** Absolute path to the project root (the directory holding warpline.yml). */
+  /** Absolute path to the project root (the directory holding stacktether.yml). */
   root: string;
   createdAt: number;
   lastUsedAt: number | undefined;
@@ -23,8 +23,8 @@ interface RegistryFile {
 /**
  * The global index is intentionally thin: it maps a memorable name to a
  * directory and nothing else. All behaviour lives in the project's own
- * `warpline.yml` so it travels with the repo, gets code-reviewed, and works for
- * teammates who never ran `warpline init`.
+ * `stacktether.yml` so it travels with the repo, gets code-reviewed, and works for
+ * teammates who never ran `stacktether init`.
  */
 function emptyRegistry(): RegistryFile {
   return { version: REGISTRY_VERSION, projects: {} };
@@ -102,8 +102,8 @@ export async function removeProject(name: string): Promise<boolean> {
 export async function renameProject(from: string, to: string): Promise<void> {
   await mutate((registry) => {
     const entry = registry.projects[from];
-    if (!entry) throw new WarplineError(`No saved project named "${from}"`);
-    if (registry.projects[to]) throw new WarplineError(`A project named "${to}" already exists`);
+    if (!entry) throw new StacktetherError(`No saved project named "${from}"`);
+    if (registry.projects[to]) throw new StacktetherError(`A project named "${to}" already exists`);
     registry.projects[to] = entry;
     delete registry.projects[from];
   });

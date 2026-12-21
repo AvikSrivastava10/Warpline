@@ -8,14 +8,14 @@ import { resolveProjectLoosely } from './context.js';
 
 export const downFlags: FlagSpecs = {
   only: { type: 'list', alias: 'o', describe: 'Stop only these processes' },
-  all: { type: 'boolean', alias: 'a', describe: 'Stop every running warpline project' },
+  all: { type: 'boolean', alias: 'a', describe: 'Stop every running stacktether project' },
   force: { type: 'boolean', alias: 'f', describe: 'Skip the grace period and kill immediately' },
-  orphans: { type: 'boolean', describe: 'Find and stop supervisors warpline has lost track of' },
+  orphans: { type: 'boolean', describe: 'Find and stop supervisors stacktether has lost track of' },
 };
 
 export function downHelp(): string {
   return [
-    `${theme.bold('warpline down')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('stacktether down')} ${theme.dim('[name] [options]')}`,
     '',
     'Stops a running project. Processes are stopped in reverse dependency order,',
     'so nothing is left talking to a service that has already gone away.',
@@ -27,7 +27,7 @@ export function downHelp(): string {
 
 /**
  * Stops recorded processes. Works from the state file alone, so a project whose
- * `warpline.yml` was deleted or broken since it started can still be shut down.
+ * `stacktether.yml` was deleted or broken since it started can still be shut down.
  */
 async function stopProject(
   name: string,
@@ -62,13 +62,13 @@ async function stopProject(
   let forced = 0;
 
   for (const proc of order) {
-    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity });
+    const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity, token: proc.token });
     const entry = info.state.processes[proc.id];
     if (entry) {
       entry.status = 'stopped';
       entry.pid = undefined;
       entry.identity = undefined;
-      entry.message = result.forced ? 'force killed' : 'stopped by warpline down';
+      entry.message = result.forced ? 'force killed' : 'stopped by stacktether down';
     }
     if (result.exited) stopped += 1;
     if (result.forced) forced += 1;
@@ -114,7 +114,7 @@ async function stopOrphans(force: boolean): Promise<number> {
 
   if (orphans.length === 0) {
     out.success(`${supervisors.length} supervisor${supervisors.length === 1 ? '' : 's'} running, all accounted for`);
-    out.note(`Use ${theme.code('warpline down --all')} to stop them.`);
+    out.note(`Use ${theme.code('stacktether down --all')} to stop them.`);
     return 0;
   }
 
@@ -183,7 +183,7 @@ export const restartFlags: FlagSpecs = {
 
 export function restartHelp(): string {
   return [
-    `${theme.bold('warpline restart')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('stacktether restart')} ${theme.dim('[name] [options]')}`,
     '',
     'Stops the project if it is running, then starts it again.',
     '',

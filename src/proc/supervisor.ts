@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { theme, glyph, formatDuration } from '../core/ui.js';
 import { resolveEnv, getEnvVar, setEnvVar } from '../env/resolve.js';
-import type { ProcessConfig, WarplineConfig } from '../config/types.js';
+import type { ProcessConfig, StacktetherConfig } from '../config/types.js';
 import {
   createRuntime,
   writeRuntime,
@@ -52,12 +52,12 @@ interface Managed {
   child: ChildProcess | undefined;
   waiter: ReadinessWaiter | undefined;
   attempt: number;
-  /** Set while Warpline is deliberately stopping this process. */
+  /** Set while Stacktether is deliberately stopping this process. */
   stopping: boolean;
 }
 
 export interface SupervisorOptions {
-  config: WarplineConfig;
+  config: StacktetherConfig;
   projectName: string;
   processes: ProcessConfig[];
   mode: 'foreground' | 'detached';
@@ -109,7 +109,7 @@ export class Supervisor {
       const resolved = resolveEnv(options.config, proc, { overrides: options.envOverrides ?? {} });
 
       // Frameworks overwhelmingly read PORT. Injecting only the explicitly
-      // declared port keeps this predictable: a port that Warpline merely probes
+      // declared port keeps this predictable: a port that Stacktether merely probes
       // never silently rewrites the process environment.
       if (proc.declaredPort !== undefined && getEnvVar(resolved.values, 'PORT') === undefined) {
         setEnvVar(resolved.values, 'PORT', String(proc.declaredPort));
@@ -320,7 +320,7 @@ export class Supervisor {
     managed.runtime.exitCode = undefined;
     managed.runtime.signal = undefined;
 
-    let spawned: { child: ChildProcess; pid: number | undefined };
+    let spawned: { child: ChildProcess; pid: number | undefined; token: string };
     try {
       spawned = spawnShellCommand({
         command: config.command,
@@ -338,6 +338,7 @@ export class Supervisor {
 
     managed.child = spawned.child;
     managed.runtime.pid = spawned.pid;
+    managed.runtime.token = spawned.token;
     managed.runtime.identity = processIdentity(spawned.pid);
     this.persist();
 
@@ -403,7 +404,7 @@ export class Supervisor {
       const info = await exit.promise;
 
       if (this.shuttingDown || managed.stopping) {
-        this.setStatus(config.id, 'stopped', 'stopped by warpline');
+        this.setStatus(config.id, 'stopped', 'stopped by stacktether');
         return 'done';
       }
 
@@ -454,7 +455,7 @@ export class Supervisor {
       // for the same failure.
       this.options.logger.note(config.id, `readiness failed: ${outcome.reason}; stopping`);
       managed.stopping = true;
-      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity });
+      await terminateTree(managed.runtime.pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token });
     }
 
     const exitedNonZero = !stillAlive;
@@ -531,7 +532,7 @@ export class Supervisor {
       }
 
       managed.stopping = true;
-      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity });
+      const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token });
       this.setStatus(config.id, 'stopped', result.forced ? 'force killed after grace period' : 'stopped');
       this.log(
         result.forced

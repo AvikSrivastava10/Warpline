@@ -35,7 +35,7 @@ export const theme = {
  * Unicode (notably Windows consoles still using a legacy code page).
  */
 const unicodeOk = (() => {
-  if (process.env.WARPLINE_ASCII === '1') return false;
+  if (process.env.STACKTETHER_ASCII === '1') return false;
   if (process.platform !== 'win32') return true;
   return Boolean(process.env.WT_SESSION || process.env.TERM_PROGRAM || process.env.WSLENV);
 })();
@@ -61,7 +61,7 @@ export const out = {
     process.stdout.write('\n');
   },
   /**
-   * Diagnostics go to stderr so `warpline cd`, `warpline exec --print-env`, and
+   * Diagnostics go to stderr so `stacktether cd`, `stacktether exec --print-env`, and
    * friends stay pipe-safe: stdout carries only machine-consumable payload.
    */
   note(line: string): void {

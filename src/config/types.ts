@@ -1,12 +1,12 @@
 /**
- * The resolved, fully-defaulted shape of a `warpline.yml`. Environment file contents are not copied here. Literal env.vars and process
+ * The resolved, fully-defaulted shape of a `stacktether.yml`. Environment file contents are not copied here. Literal env.vars and process
  * env values are included, so use file references for secrets and only commit
  * non-secret literal values.
  */
-export interface WarplineConfig {
+export interface StacktetherConfig {
   /** Default name used when registering the project in the global index. */
   name: string;
-  /** Free-text reminder surfaced on every `warpline up`. */
+  /** Free-text reminder surfaced on every `stacktether up`. */
   note: string | undefined;
   env: EnvConfig;
   hooks: HooksConfig;
@@ -31,7 +31,7 @@ export interface EnvConfig {
   /** Literal key/values. Intended for non-secret config like NODE_ENV. */
   vars: Record<string, string>;
   /**
-   * Names inherited from the invoking shell. Warpline passes through a safe
+   * Names inherited from the invoking shell. Stacktether passes through a safe
    * platform baseline (PATH, HOME, etc.) plus anything listed here.
    */
   passthrough: string[];
@@ -68,7 +68,7 @@ export interface ProcessConfig {
   ports: number[];
   /**
    * The port the author wrote in `port:`, as opposed to one inferred from a
-   * readiness probe. Only this one is injected as `PORT`, so Warpline never
+   * readiness probe. Only this one is injected as `PORT`, so Stacktether never
    * rewrites the environment of a process that merely happens to be probed.
    */
   declaredPort: number | undefined;
@@ -79,7 +79,7 @@ export interface ProcessConfig {
   backoffMs: number;
   /** URL opened in the browser once the process reports ready. */
   open: string | undefined;
-  /** Excluded from a bare `warpline up`; must be requested with `--only`. */
+  /** Excluded from a bare `stacktether up`; must be requested with `--only`. */
   optional: boolean;
   /** Label used in log prefixes, defaults to the id. */
   label: string;
@@ -90,7 +90,7 @@ export interface ProcessConfig {
 }
 
 /**
- * How Warpline decides a process is usable by its dependents. Exactly one signal
+ * How Stacktether decides a process is usable by its dependents. Exactly one signal
  * is meaningful, checked in the order below; `settle` is the fallback when
  * nothing more specific is declared.
  */

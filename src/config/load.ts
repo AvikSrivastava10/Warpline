@@ -1,18 +1,18 @@
 import path from 'node:path';
 import YAML from 'yaml';
-import { ConfigError, WarplineError } from '../core/errors.js';
+import { ConfigError, StacktetherError } from '../core/errors.js';
 import { fileExists, readTextOrNull, writeFileAtomic } from '../core/fsx.js';
 import { normalizeConfig } from './schema.js';
-import type { WarplineConfig } from './types.js';
+import type { StacktetherConfig } from './types.js';
 
-/** Checked in order, so `warpline.yml` wins over `warpline.json` if both exist. */
-export const CONFIG_FILENAMES = ['warpline.yml', 'warpline.yaml', 'warpline.json'] as const;
+/** Checked in order, so `stacktether.yml` wins over `stacktether.json` if both exist. */
+export const CONFIG_FILENAMES = ['stacktether.yml', 'stacktether.yaml', 'stacktether.json', 'warpline.yml', 'warpline.yaml', 'warpline.json'] as const;
 
-export const PRIMARY_CONFIG_FILENAME = 'warpline.yml';
+export const PRIMARY_CONFIG_FILENAME = 'stacktether.yml';
 
 /**
  * Walks up from `startDir` looking for a config file, the same way git finds
- * `.git`. This means `warpline up` works from anywhere inside a repo, not just
+ * `.git`. This means `stacktether up` works from anywhere inside a repo, not just
  * the root.
  */
 export function findConfigFile(startDir: string): string | undefined {
@@ -41,12 +41,12 @@ function parseConfigText(text: string, file: string): unknown {
 }
 
 /** Loads and validates the config at an explicit path. */
-export function loadConfigFile(file: string): WarplineConfig {
+export function loadConfigFile(file: string): StacktetherConfig {
   const absolute = path.resolve(file);
   const text = readTextOrNull(absolute);
   if (text === null) {
-    throw new WarplineError(`No Warpline config found at ${absolute}`, {
-      hint: 'Run `warpline init` in your project to create one.',
+    throw new StacktetherError(`No Stacktether config found at ${absolute}`, {
+      hint: 'Run `stacktether init` in your project to create one.',
     });
   }
 
@@ -62,11 +62,11 @@ export function loadConfigFile(file: string): WarplineConfig {
 }
 
 /** Finds the nearest config by walking up from `startDir`, then loads it. */
-export function loadConfigFrom(startDir: string): WarplineConfig {
+export function loadConfigFrom(startDir: string): StacktetherConfig {
   const file = findConfigFile(startDir);
   if (!file) {
-    throw new WarplineError(`No ${PRIMARY_CONFIG_FILENAME} found in ${path.resolve(startDir)} or any parent directory`, {
-      hint: 'Run `warpline init` here to detect your dev processes and create one.',
+    throw new StacktetherError(`No ${PRIMARY_CONFIG_FILENAME} found in ${path.resolve(startDir)} or any parent directory`, {
+      hint: 'Run `stacktether init` here to detect your dev processes and create one.',
     });
   }
   return loadConfigFile(file);
@@ -82,7 +82,7 @@ export function updateConfigDocument(file: string, mutate: (doc: YAML.Document.P
   const absolute = path.resolve(file);
   const text = readTextOrNull(absolute);
   if (text === null) {
-    throw new WarplineError(`No Warpline config found at ${absolute}`);
+    throw new StacktetherError(`No Stacktether config found at ${absolute}`);
   }
 
   if (absolute.toLowerCase().endsWith('.json')) {

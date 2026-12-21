@@ -7,7 +7,7 @@ import { readLogTail } from '../../src/proc/logger.js';
 let dir: string;
 
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'warpline-logger-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stacktether-logger-'));
 });
 
 afterEach(() => {

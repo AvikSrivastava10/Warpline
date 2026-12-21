@@ -113,3 +113,37 @@ export function processTree(pid: number): { pid: number; identity: string }[] {
   }
   return rows.filter(row => result.has(row.pid));
 }
+
+/** A random per-launch token inherited by the whole ordinary process family,
+ * including reparented processes and children that call setsid(). */
+export function taggedProcesses(token: string): { pid: number; identity: string }[] {
+  if (!/^[a-f0-9-]{36}$/i.test(token) || windows) return [];
+  const marker = 'STACKTETHER_TREE_TOKEN=' + token;
+  if (linux) {
+    return fs.readdirSync('/proc').filter(name => /^\d+$/.test(name)).flatMap(name => {
+      try {
+        const pid = Number(name);
+        const before = linuxRecord(pid);
+        const env = fs.readFileSync('/proc/' + name + '/environ', 'utf8');
+        const after = linuxRecord(pid);
+        return before && after?.identity === before.identity && env.split('\0').includes(marker) ? [before] : [];
+      } catch { return []; }
+    });
+  }
+  // macOS ps can expose the environment of same-user processes. Only return
+  // processes whose creation marker is stable across the environment lookup.
+  const before = new Map<number, ProcessRecord>();
+  const pids = execFileSync('ps', ['-axo', 'pid='], { encoding: 'utf8', timeout: 5000 });
+  for (const value of pids.trim().split(/\s+/)) {
+    const record = macRecord(Number(value));
+    if (record) before.set(record.pid, record);
+  }
+  const output = execFileSync('ps', ['axeww', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 5000, maxBuffer: 32 * 1024 * 1024 });
+  return output.split(/\r?\n/).flatMap(line => {
+    const pid = Number(line.trim().split(/\s+/, 1)[0]);
+    const prior = before.get(pid);
+    if (!prior || !line.split(/\s+/).includes(marker)) return [];
+    const after = macRecord(pid);
+    return after?.identity === prior.identity ? [prior] : [];
+  });
+}

@@ -7,7 +7,7 @@ import type {
   ProcessKind,
   ReadyProbe,
   RestartPolicy,
-  WarplineConfig,
+  StacktetherConfig,
 } from './types.js';
 
 export const CONFIG_VERSION = 1;
@@ -123,7 +123,7 @@ function asBool(value: unknown, where: string, problems: Problems, fallback: boo
 
 /**
  * Resolves a config-relative path and refuses to escape the project root.
- * A `warpline.yml` is repo-committed and therefore attacker-adjacent on a
+ * A `stacktether.yml` is repo-committed and therefore attacker-adjacent on a
  * cloned repo, so `cwd: ../../etc` should not silently work.
  */
 function resolveInsideRoot(
@@ -458,7 +458,7 @@ function parseProcess(
       }
     } else if (typeof object.open === 'string' && object.open.trim().length > 0) {
       // Restricted to http(s) deliberately. This value is handed to the
-      // platform's URL handler, and a warpline.yml travels with any repository
+      // platform's URL handler, and a stacktether.yml travels with any repository
       // a user clones, so an unrestricted string would let a custom protocol
       // handler or a `file:` read ride along.
       const candidate = object.open.trim();
@@ -560,9 +560,9 @@ function parseProcesses(raw: unknown, root: string, problems: Problems): Process
 
 /**
  * Validates and normalizes raw config data into a fully-defaulted
- * `WarplineConfig`. Throws `ConfigError` carrying every problem found.
+ * `StacktetherConfig`. Throws `ConfigError` carrying every problem found.
  */
-export function normalizeConfig(raw: unknown, configFile: string, fallbackName: string): WarplineConfig {
+export function normalizeConfig(raw: unknown, configFile: string, fallbackName: string): StacktetherConfig {
   const problems = new Problems();
   const root = path.dirname(configFile);
 
@@ -605,13 +605,13 @@ export function normalizeConfig(raw: unknown, configFile: string, fallbackName: 
     const parsed = asPositiveInt(raw.version, 'version', problems);
     if (parsed !== undefined) {
       if (parsed > CONFIG_VERSION) {
-        problems.add(`version ${parsed} is newer than this Warpline understands (max ${CONFIG_VERSION}); upgrade warpline`);
+        problems.add(`version ${parsed} is newer than this Stacktether understands (max ${CONFIG_VERSION}); upgrade stacktether`);
       }
       version = parsed;
     }
   }
 
-  const config: WarplineConfig = {
+  const config: StacktetherConfig = {
     name,
     note,
     env: parseEnv(raw.env, problems),

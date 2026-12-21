@@ -1,4 +1,4 @@
-import { WarplineError } from './errors.js';
+import { StacktetherError } from './errors.js';
 
 export interface FlagSpec {
   type: 'boolean' | 'string' | 'number' | 'list';
@@ -23,7 +23,7 @@ export interface ParsedArgs {
  * Zero-dependency argv parser. Deliberately small, but it does handle the
  * cases that actually show up: `--flag`, `--no-flag`, `--key=value`,
  * `--key value`, short aliases, bundled shorts (`-fd`), repeated list flags,
- * and a `--` passthrough boundary for `warpline exec`.
+ * and a `--` passthrough boundary for `stacktether exec`.
  */
 export function parseArgs(argv: string[], specs: FlagSpecs): ParsedArgs {
   const aliasMap = new Map<string, string>();
@@ -46,7 +46,7 @@ export function parseArgs(argv: string[], specs: FlagSpecs): ParsedArgs {
     const name = aliasMap.get(token) ?? token;
     const spec = specs[name];
     if (!spec) {
-      throw new WarplineError(`Unknown option: ${token.length === 1 ? '-' : '--'}${token}`, {
+      throw new StacktetherError(`Unknown option: ${token.length === 1 ? '-' : '--'}${token}`, {
         hint: 'Run the command with --help to see supported options.',
       });
     }
@@ -71,13 +71,13 @@ export function parseArgs(argv: string[], specs: FlagSpecs): ParsedArgs {
       consumed = true;
     }
     if (value === undefined) {
-      throw new WarplineError(`Option --${name} needs a value`, {
+      throw new StacktetherError(`Option --${name} needs a value`, {
         hint: `Example: --${name} <value>`,
       });
     }
 
     if (spec.choices && !spec.choices.includes(value)) {
-      throw new WarplineError(`Invalid value "${value}" for --${name}`, {
+      throw new StacktetherError(`Invalid value "${value}" for --${name}`, {
         hint: `Allowed: ${spec.choices.join(', ')}`,
       });
     }
@@ -85,7 +85,7 @@ export function parseArgs(argv: string[], specs: FlagSpecs): ParsedArgs {
     if (spec.type === 'number') {
       const num = Number(value);
       if (!Number.isFinite(num)) {
-        throw new WarplineError(`Option --${name} expects a number, got "${value}"`);
+        throw new StacktetherError(`Option --${name} expects a number, got "${value}"`);
       }
       flags[name] = num;
     } else if (spec.type === 'list') {

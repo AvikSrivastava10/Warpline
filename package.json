@@ -1,5 +1,5 @@
 {
-  "name": "@aviksrivastava10/warpline",
+  "name": "stacktether",
   "version": "0.1.0",
   "description": "Save and restore your whole project working context - directory, multi-process dev servers, and env - under one memorable name. Terminal-native, tmux-free, cross-platform.",
   "keywords": [
@@ -15,13 +15,13 @@
     "orchestration"
   ],
   "license": "MIT",
-  "author": "Warpline contributors",
+  "author": "Stacktether contributors",
   "type": "module",
   "engines": {
     "node": ">=18.17.0"
   },
   "bin": {
-    "warpline": "dist/bin.js"
+    "stacktether": "dist/bin.js"
   },
   "main": "dist/index.js",
   "exports": {
@@ -43,7 +43,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "tsc -p tsconfig.json --watch",
-    "warpline": "node dist/bin.js",
+    "stacktether": "node dist/bin.js",
     "prepublishOnly": "npm run rebuild",
     "pretest": "npm run build"
   },

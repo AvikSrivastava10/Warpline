@@ -4,7 +4,7 @@ import { flagBool, flagList, flagNumber, parseArgs, renderFlagHelp, type FlagSpe
 import { colorForIndex, out, padEndVisible, theme } from '../core/ui.js';
 import { paths, tildify } from '../core/paths.js';
 import { sleep } from '../core/fsx.js';
-import { WarplineError } from '../core/errors.js';
+import { StacktetherError } from '../core/errors.js';
 import { readLogTail } from '../proc/logger.js';
 import { inspectRuntime } from '../state/runtime.js';
 import { resolveProjectLoosely } from './context.js';
@@ -19,7 +19,7 @@ export const logsFlags: FlagSpecs = {
 
 export function logsHelp(): string {
   return [
-    `${theme.bold('warpline logs')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('stacktether logs')} ${theme.dim('[name] [options]')}`,
     '',
     'Shows captured output. Works whether the project is running or not, since',
     'logs are written to disk as well as to the terminal.',
@@ -28,8 +28,8 @@ export function logsHelp(): string {
     ...renderFlagHelp(logsFlags),
     '',
     theme.dim('Examples:'),
-    `  ${theme.code('warpline logs -f')}               follow everything`,
-    `  ${theme.code('warpline logs --only api -n 200')}       last 200 lines of the api process`,
+    `  ${theme.code('stacktether logs -f')}               follow everything`,
+    `  ${theme.code('stacktether logs --only api -n 200')}       last 200 lines of the api process`,
   ].join('\n');
 }
 
@@ -54,7 +54,7 @@ function discoverSources(name: string, only: string[]): LogSource[] {
     }
   }
 
-  // Fall back to whatever is on disk: logs outlive state, so `warpline logs`
+  // Fall back to whatever is on disk: logs outlive state, so `stacktether logs`
   // still works after a project has been stopped and its state cleared.
   if (sources.length === 0) {
     const dir = paths.logDir(name);
@@ -87,15 +87,15 @@ export async function runLogs(argv: string[]): Promise<number> {
   const only = flagList(parsed, 'only');
 
   // A trailing positional can name a process instead of using --only, since
-  // `warpline logs myapp api` reads more naturally than the flag.
+  // `stacktether logs myapp api` reads more naturally than the flag.
   const extraPositional = parsed.positionals[1];
   if (extraPositional) only.push(extraPositional);
 
   const sources = discoverSources(project.name, only);
 
   if (sources.length === 0) {
-    throw new WarplineError(`No logs found for "${project.name}"`, {
-      hint: `Start it first with \`warpline up ${project.name}\`.`,
+    throw new StacktetherError(`No logs found for "${project.name}"`, {
+      hint: `Start it first with \`stacktether up ${project.name}\`.`,
     });
   }
 

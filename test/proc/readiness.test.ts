@@ -54,14 +54,14 @@ describe('readiness cancellation and output', () => {
   });
   it('enforces the total budget even when the polling interval is much larger', async () => {
     vi.useFakeTimers();
-    const result = createReadinessWaiter({ ...probe('file'), file: '/warpline-nonexistent-fixture', timeoutMs: 100, intervalMs: 90000 })
+    const result = createReadinessWaiter({ ...probe('file'), file: '/stacktether-nonexistent-fixture', timeoutMs: 100, intervalMs: 90000 })
       .wait({ exited: pending, aborted: new AbortController().signal });
     await vi.advanceTimersByTimeAsync(100);
     await expect(result).resolves.toMatchObject({ ready: false, elapsedMs: 100 });
     expect(vi.getTimerCount()).toBe(0);
   });
   it('stops polling as soon as the child exits', async () => {
-    const result = createReadinessWaiter({ ...probe('file'), file: '/warpline-nonexistent-fixture' })
+    const result = createReadinessWaiter({ ...probe('file'), file: '/stacktether-nonexistent-fixture' })
       .wait({ exited: Promise.resolve({ code: 2, signal: null }), aborted: new AbortController().signal });
     await expect(result).resolves.toMatchObject({ ready: false, reason: expect.stringContaining('exited with code 2') });
   });

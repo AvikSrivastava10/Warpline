@@ -277,7 +277,7 @@ async function probeHttp(probe: ReadyProbe, signal: AbortSignal): Promise<boolea
       redirect: 'manual',
       // A dev server answering 404 is still "up", so the default ceiling is
       // deliberately generous; tighten it with `ready.status`.
-      headers: { 'user-agent': 'warpline-readiness' },
+      headers: { 'user-agent': 'stacktether-readiness' },
     });
 
     // The body is never wanted, only the status. Undici holds the connection open

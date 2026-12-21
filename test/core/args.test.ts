@@ -8,7 +8,7 @@ import {
   renderFlagHelp,
   type FlagSpecs,
 } from '../../src/core/args.js';
-import { captureWarplineError } from '../helpers/errors.js';
+import { captureStacktetherError } from '../helpers/errors.js';
 
 const specs: FlagSpecs = {
   detach: { type: 'boolean', alias: 'd', describe: 'Run in the background' },
@@ -111,7 +111,7 @@ describe('parseArgs', () => {
     });
 
     it('lists the allowed values in the hint', () => {
-      const error = captureWarplineError(() => parseArgs(['--format', 'yaml'], specs));
+      const error = captureStacktetherError(() => parseArgs(['--format', 'yaml'], specs));
       expect(error.hint).toContain('Allowed: table, json');
     });
   });
@@ -176,7 +176,7 @@ describe('parseArgs', () => {
     });
 
     it('does not validate flags inside the passthrough', () => {
-      expect(() => parseArgs(['--', '--not-a-warpline-flag'], specs)).not.toThrow();
+      expect(() => parseArgs(['--', '--not-a-stacktether-flag'], specs)).not.toThrow();
     });
 
     it('keeps a second -- as passthrough content', () => {

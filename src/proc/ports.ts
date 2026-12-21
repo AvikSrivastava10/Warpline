@@ -61,8 +61,8 @@ export interface PortOwner {
   port: number;
   pid: number | undefined;
   processName: string | undefined;
-  /** True when the owner is a process Warpline itself started. */
-  ownedByWarpline: boolean;
+  /** True when the owner is a process Stacktether itself started. */
+  ownedByStacktether: boolean;
 }
 
 async function findOwnerWindows(port: number): Promise<{ pid: number; name: string | undefined } | undefined> {
@@ -144,14 +144,14 @@ export async function findPortOwner(port: number): Promise<PortOwner | undefined
     port,
     pid: owner?.pid,
     processName: owner?.name,
-    ownedByWarpline: false,
+    ownedByStacktether: false,
   };
 }
 
 export interface PortConflict extends PortOwner {
-  /** The process id in warpline.yml that wanted this port. */
+  /** The process id in stacktether.yml that wanted this port. */
   processId: string;
-  /** Set when the port is held by another warpline-managed project. */
+  /** Set when the port is held by another stacktether-managed project. */
   heldByProject: string | undefined;
 }
 

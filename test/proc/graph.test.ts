@@ -8,7 +8,7 @@ import {
   withDependencies,
 } from '../../src/proc/graph.js';
 import { graphOf, processConfig } from '../helpers/factories.js';
-import { captureWarplineError } from '../helpers/errors.js';
+import { captureStacktetherError } from '../helpers/errors.js';
 
 /** Collapses waves to ids so expectations read as the shape being asserted. */
 function waveIds(processes: Parameters<typeof startWaves>[0]): string[][] {
@@ -167,7 +167,7 @@ describe('selectProcesses', () => {
   });
 
   it('points at --except in the hint when that is what removed the dependency', () => {
-    const error = captureWarplineError(() => selectProcesses(graph, { ...base, except: ['api'] }));
+    const error = captureStacktetherError(() => selectProcesses(graph, { ...base, except: ['api'] }));
     expect(error.hint).toContain('--except');
   });
 
@@ -184,7 +184,7 @@ describe('selectProcesses', () => {
     ];
     // --except was never passed here, so blaming it would send the user hunting
     // for a flag they did not use.
-    const error = captureWarplineError(() => selectProcesses(withOptionalDep, base));
+    const error = captureStacktetherError(() => selectProcesses(withOptionalDep, base));
     expect(error.hint).toContain('marked optional');
     expect(error.hint).not.toContain('--except');
   });
@@ -196,7 +196,7 @@ describe('selectProcesses', () => {
   });
 
   it('lists the available names in the hint', () => {
-    const error = captureWarplineError(() => selectProcesses(graph, { ...base, only: ['nope'] }));
+    const error = captureStacktetherError(() => selectProcesses(graph, { ...base, only: ['nope'] }));
     expect(error.hint).toContain('Available: db, api, web, mailhog');
   });
 

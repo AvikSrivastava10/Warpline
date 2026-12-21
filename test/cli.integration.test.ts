@@ -11,18 +11,18 @@ const bin = path.resolve('dist/bin.js');
 let root: string;
 let home: string;
 beforeEach(() => {
-  root = createTempDir('warpline-cli-'); home = createTempDir('warpline-cli-home-');
+  root = createTempDir('stacktether-cli-'); home = createTempDir('stacktether-cli-home-');
   writeTree(root, {
     'job.cjs': "console.log('TASK_OUTPUT'); process.exit(Number(process.env.EXIT_CODE || 0));",
     'args.cjs': 'console.log(JSON.stringify(process.argv.slice(2)));',
-    'warpline.yml': ['name: integration', 'processes:', '  job:',
+    'stacktether.yml': ['name: integration', 'processes:', '  job:',
       '    command: ' + yamlChildCommand('job.cjs'), '    kind: task'].join('\n'),
   });
 });
 afterEach(() => { removeTempDir(root); removeTempDir(home); });
 function cli(args: string[]) {
   return spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: 'utf8', timeout: 15000,
-    env: { ...process.env, WARPLINE_HOME: home, NO_COLOR: '1', WARPLINE_ASCII: '1', EXIT_CODE: '0' } });
+    env: { ...process.env, STACKTETHER_HOME: home, NO_COLOR: '1', STACKTETHER_ASCII: '1', EXIT_CODE: '0' } });
 }
 describe('compiled CLI', () => {
   it('prints the startup plan without executing children', () => {
@@ -49,7 +49,7 @@ describe('compiled CLI', () => {
     const file = path.join(home, 'state', 'integration.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({
-      version: 1, name: 'integration', root, configFile: path.join(root, 'warpline.yml'),
+      version: 1, name: 'integration', root, configFile: path.join(root, 'stacktether.yml'),
       mode: 'detached', startedAt: 0, supervisorPid: process.pid,
       supervisorIdentity: 'stale-supervisor',
       processes: {

@@ -1,8 +1,10 @@
+import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
-import { isPidAlive } from '../state/runtime.js';
 import { matchesProcess, processIdentity } from './identity.js';
-import { openTarget, processTree } from './native-process.js';
+import { openTarget, processTree, taggedProcesses } from './native-process.js';
 
 const isWindows = process.platform === 'win32';
 
@@ -17,12 +19,13 @@ export interface SpawnCommandOptions {
 export interface SpawnedProcess {
   child: ChildProcess;
   pid: number | undefined;
+  token: string;
   /** True when the child leads its own process group, so signals can target the tree. */
   leadsProcessGroup: boolean;
 }
 
 /**
- * Spawns a shell command with its output piped back to Warpline.
+ * Spawns a shell command with its output piped back to Stacktether.
  *
  * `detached` is set on POSIX only, and that asymmetry is deliberate.
  *
@@ -30,7 +33,7 @@ export interface SpawnedProcess {
  * looks: `npm run dev` is a shell that spawns npm that spawns node, so
  * signalling just the shell leaves the real dev server orphaned and still
  * holding port 3000. A process group lets one signal reach the whole tree. It
- * also shields children from the terminal's Ctrl-C so Warpline can run an ordered
+ * also shields children from the terminal's Ctrl-C so Stacktether can run an ordered
  * shutdown rather than having everything die at once.
  *
  * On Windows, `detached` gives the child its own console, and anything it writes
@@ -39,13 +42,12 @@ export interface SpawnedProcess {
  * the process tree, which it does natively.
  */
 export function spawnShellCommand(options: SpawnCommandOptions): SpawnedProcess {
-  const child = spawn(options.command, {
+  const token = randomUUID();
+  const adjacent = fileURLToPath(new URL('./worker.js', import.meta.url));
+  const worker = existsSync(adjacent) ? adjacent : fileURLToPath(new URL('../../dist/proc/worker.js', import.meta.url));
+  const child = spawn(process.execPath, [worker, options.command, options.shell ?? ''], {
     cwd: options.cwd,
-    env: options.env,
-    // `shell: true` lets Node apply the platform's own quoting rules
-    // (`cmd /d /s /c "..."` on Windows, `sh -c ...` elsewhere), which is far
-    // less error-prone than assembling the argv by hand.
-    shell: options.shell ?? true,
+    env: { ...options.env, STACKTETHER_TREE_TOKEN: token },
     detached: !isWindows,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -54,6 +56,7 @@ export function spawnShellCommand(options: SpawnCommandOptions): SpawnedProcess 
   return {
     child,
     pid: child.pid,
+    token,
     leadsProcessGroup: !isWindows && child.pid !== undefined,
   };
 }
@@ -105,33 +108,55 @@ export interface TerminateResult {
  */
 export async function terminateTree(
   pid: number | undefined,
-  options: { graceMs?: number; identity?: string | undefined } = {},
+  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined } = {},
 ): Promise<TerminateResult> {
-  if (pid === undefined || !isPidAlive(pid)) return { exited: true, forced: false };
+  if (pid === undefined) return { exited: true, forced: false };
   const identity = Object.hasOwn(options, 'identity') ? options.identity : processIdentity(pid);
-  if (!identity || !matchesProcess(pid, identity)) return { exited: true, forced: false };
-  const root = openTarget(pid, identity);
-  if (!root) return { exited: !matchesProcess(pid, identity), forced: false };
-  const targets = [{ pid, target: root }];
-  try {
-    for (const child of processTree(pid)) {
-      if (child.pid === pid || child.pid === process.pid) continue;
+  const root = identity ? openTarget(pid, identity) : undefined;
+  if (!root && !options.token) return { exited: !matchesProcess(pid, identity), forced: false };
+  const targets = new Map<number, NonNullable<ReturnType<typeof openTarget>>>();
+  if (root) targets.set(pid, root);
+  const collect = () => {
+    const records = [
+      ...(root && matchesProcess(pid, identity) ? processTree(pid) : []),
+      ...(!isWindows && options.token ? taggedProcesses(options.token) : []),
+    ];
+    for (const child of records) {
+      if (child.pid === process.pid) continue;
+      const previous = targets.get(child.pid);
+      if (previous?.identity === child.identity) continue;
+      previous?.close();
+      targets.delete(child.pid);
       const target = openTarget(child.pid, child.identity);
-      if (target) targets.push({ pid: child.pid, target });
+      if (target) targets.set(child.pid, target);
     }
-    if (!matchesProcess(pid, identity)) return { exited: true, forced: false };
-    const gone = () => targets.every(entry => !matchesProcess(entry.pid, entry.target.identity));
-    // Stop the supervisor/root first so it cannot respawn children during teardown.
-    for (const entry of targets) entry.target.signal(isWindows);
+  };
+  const gone = () => [...targets].every(([id, target]) => !matchesProcess(id, target.identity));
+  try {
+    // Windows workers are in a private job; killing the worker closes its job.
+    collect();
+    for (const target of targets.values()) target.signal(isWindows);
     const deadline = Date.now() + (isWindows ? 3000 : options.graceMs ?? 8000);
     while (!gone() && Date.now() < deadline) await sleep(50);
-    if (gone()) return { exited: true, forced: isWindows };
-    for (const entry of targets) entry.target.signal(true);
+    // Rescan inherited launch tokens to catch orphaned and late-created descendants.
+    // Require two empty scans to avoid declaring success between forks.
+    let empty = 0;
+    let forced = isWindows;
     const finalDeadline = Date.now() + 3000;
-    while (!gone() && Date.now() < finalDeadline) await sleep(50);
-    return { exited: gone(), forced: true };
+    while (Date.now() < finalDeadline) {
+      collect();
+      if (gone()) {
+        if (++empty === 2) return { exited: true, forced };
+      } else {
+        empty = 0;
+        forced = true;
+        for (const target of targets.values()) target.signal(true);
+      }
+      await sleep(100);
+    }
+    return { exited: false, forced };
   } finally {
-    for (const entry of targets) entry.target.close();
+    for (const target of targets.values()) target.close();
   }
 }
 
@@ -144,14 +169,7 @@ export function runToCompletion(
   options: SpawnCommandOptions & { timeoutMs?: number; onOutput?: (chunk: string) => void },
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null; output: string }> {
   return new Promise((resolve) => {
-    const child = spawn(options.command, {
-      cwd: options.cwd,
-      env: options.env,
-      shell: options.shell ?? true,
-      detached: !isWindows,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const { child, token } = spawnShellCommand(options);
 
     const identity = options.timeoutMs ? processIdentity(child.pid) : undefined;
     let output = '';
@@ -168,10 +186,10 @@ export function runToCompletion(
 
     const timer = options.timeoutMs
       ? setTimeout(() => {
-          void terminateTree(child.pid, { graceMs: 2000, identity });
+          void terminateTree(child.pid, { graceMs: 2000, identity, token });
           if (!settled) {
             settled = true;
-            resolve({ code: null, signal: 'SIGTERM', output: output + '\n[warpline] timed out' });
+            resolve({ code: null, signal: 'SIGTERM', output: output + '\n[stacktether] timed out' });
           }
         }, options.timeoutMs)
       : undefined;
@@ -216,7 +234,7 @@ export async function openUrl(url: string): Promise<void> {
     // Deliberately not `cmd /c start`. cmd reads `&`, `|`, and `^` as command
     // separators, and Node only wraps an argument in quotes when it contains
     // whitespace -- so `http://localhost:3000&calc` reaches cmd unquoted and
-    // runs `calc`. Since `open:` comes from a repo-committed warpline.yml, that
+    // runs `calc`. Since `open:` comes from a repo-committed stacktether.yml, that
     // turned cloning a repository into arbitrary command execution.
     //
     // `rundll32` is executed directly with no shell involved, so the URL stays a

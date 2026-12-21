@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { claimProject, liveProjectOwner } from '../state/ownership.js';
 import { spawn } from 'node:child_process';
-import { WarplineError } from '../core/errors.js';
+import { StacktetherError } from '../core/errors.js';
 import { ensureDir, paths, tildify } from '../core/paths.js';
 import { sleep } from '../core/fsx.js';
 import { formatDuration, glyph, out, renderTable, theme } from '../core/ui.js';
@@ -24,7 +24,7 @@ import {
 } from '../state/runtime.js';
 import { touchProject, upsertProject } from '../state/registry.js';
 import { resolveProject } from './context.js';
-import type { ProcessConfig, WarplineConfig } from '../config/types.js';
+import type { ProcessConfig, StacktetherConfig } from '../config/types.js';
 
 export const upFlags: FlagSpecs = {
   only: { type: 'list', alias: 'o', describe: 'Start only these processes (dependencies are pulled in automatically)' },
@@ -45,26 +45,26 @@ export const upFlags: FlagSpecs = {
 
 export function upHelp(): string {
   return [
-    `${theme.bold('warpline up')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('stacktether up')} ${theme.dim('[name] [options]')}`,
     '',
     'Starts a saved project: every process in dependency order, with readiness',
     'gating, its env files loaded, and logs multiplexed into one stream.',
     '',
-    'With no name, the nearest warpline.yml at or above the current directory is used.',
+    'With no name, the nearest stacktether.yml at or above the current directory is used.',
     '',
     theme.dim('Options:'),
     ...renderFlagHelp(upFlags),
     '',
     theme.dim('Examples:'),
-    `  ${theme.code('warpline up')}                    start the project in this folder`,
-    `  ${theme.code('warpline up api-server -d')}      start in the background, return when ready`,
-    `  ${theme.code('warpline up --only web')}         start just web, plus whatever it needs`,
-    `  ${theme.code('warpline up --dry-run')}          show the plan and exit`,
+    `  ${theme.code('stacktether up')}                    start the project in this folder`,
+    `  ${theme.code('stacktether up api-server -d')}      start in the background, return when ready`,
+    `  ${theme.code('stacktether up --only web')}         start just web, plus whatever it needs`,
+    `  ${theme.code('stacktether up --dry-run')}          show the plan and exit`,
   ].join('\n');
 }
 
 /** Renders the planned start order for `--dry-run`. */
-function printPlan(config: WarplineConfig, processes: ProcessConfig[]): void {
+function printPlan(config: StacktetherConfig, processes: ProcessConfig[]): void {
   const waves = startWaves(processes);
   out.write(theme.bold('Start plan'));
 
@@ -120,7 +120,7 @@ async function preflightPorts(
   if (options.killPort) {
     const targets = conflicts.filter((conflict) => conflict.pid !== undefined).map(conflict => ({ ...conflict, identity: processIdentity(conflict.pid) }));
     if (targets.length === 0) {
-      throw new WarplineError('Could not identify which process holds the port, so --kill-port cannot help', {
+      throw new StacktetherError('Could not identify which process holds the port, so --kill-port cannot help', {
         hint: 'Stop it manually, or pass --force to start anyway.',
       });
     }
@@ -130,7 +130,7 @@ async function preflightPorts(
     if (isInteractive()) {
       const list = targets.map((t) => `${t.processName ?? 'process'} (pid ${t.pid}) on :${t.port}`).join(', ');
       const confirmed = await promptConfirm(`Terminate ${list}?`, false);
-      if (!confirmed) throw new WarplineError('Cancelled');
+      if (!confirmed) throw new StacktetherError('Cancelled');
     }
 
     for (const target of targets) {
@@ -151,7 +151,7 @@ async function preflightPorts(
   }
 
   if (!options.force) {
-    throw new WarplineError(`Port${conflicts.length > 1 ? 's' : ''} already in use: ${conflicts.map((c) => c.port).join(', ')}`, {
+    throw new StacktetherError(`Port${conflicts.length > 1 ? 's' : ''} already in use: ${conflicts.map((c) => c.port).join(', ')}`, {
       hint: 'Stop the other process, or use --kill-port to free it, or --force to start anyway.',
     });
   }
@@ -170,12 +170,12 @@ async function waitForPortRelease(port: number, timeoutMs: number): Promise<bool
 }
 
 /** Bails out early when a required variable resolves to nothing. */
-function preflightEnv(config: WarplineConfig, overrides: Record<string, string>): void {
+function preflightEnv(config: StacktetherConfig, overrides: Record<string, string>): void {
   const resolved = resolveEnv(config, undefined, { overrides });
   if (resolved.missingRequired.length === 0) return;
 
   const templateHint = config.env.files.length > 0 ? ` Checked: ${config.env.files.join(', ')}.` : '';
-  throw new WarplineError(`Required environment variable(s) missing: ${resolved.missingRequired.join(', ')}`, {
+  throw new StacktetherError(`Required environment variable(s) missing: ${resolved.missingRequired.join(', ')}`, {
     hint: `Set them in an env file or pass --env KEY=VALUE.${templateHint}`,
   });
 }
@@ -250,7 +250,7 @@ export async function runUp(argv: string[]): Promise<number> {
       describeRunning(existing.live);
       out.blank();
       out.note(
-        `${theme.code(`warpline logs ${name}`)} to follow output ${glyph.sep} ${theme.code(`warpline restart ${name}`)} to restart ${glyph.sep} ${theme.code(`warpline down ${name}`)} to stop`,
+        `${theme.code(`stacktether logs ${name}`)} to follow output ${glyph.sep} ${theme.code(`stacktether restart ${name}`)} to restart ${glyph.sep} ${theme.code(`stacktether down ${name}`)} to stop`,
       );
       return 0;
     }
@@ -262,7 +262,7 @@ export async function runUp(argv: string[]): Promise<number> {
     killPort: flagBool(parsed, 'kill-port'),
   });
 
-  // Keep the index in sync so `warpline list` knows about a project started
+  // Keep the index in sync so `stacktether list` knows about a project started
   // straight from its directory without an explicit `link`.
   await upsertProject(name, config.root);
   await touchProject(name);
@@ -300,13 +300,13 @@ async function stopLiveProcesses(live: ProcessRuntime[]): Promise<void> {
   // Reverse recorded order approximates reverse dependency order well enough
   // for a stop-before-restart, and does not require the config to be loadable.
   for (const proc of [...live].reverse()) {
-    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity });
+    await terminateTree(proc.pid, { graceMs: 8000, identity: proc.identity, token: proc.token });
   }
 }
 
 async function startForeground(
   name: string,
-  config: WarplineConfig,
+  config: StacktetherConfig,
   parsed: ReturnType<typeof parseArgs>,
   overrides: Record<string, string>,
   processes: ProcessConfig[],
@@ -361,7 +361,7 @@ async function startForeground(
         await supervisor.stopAll('startup failed');
         await logger.close();
         out.blank();
-        out.note(`Full logs: ${theme.code(`warpline logs ${name}`)}`);
+        out.note(`Full logs: ${theme.code(`stacktether logs ${name}`)}`);
         return 1;
       }
     }
@@ -402,11 +402,11 @@ async function startForeground(
  *
  * A separate supervisor process is what allows `up -d` to survive the terminal
  * closing while still keeping a single owner for the process tree, so
- * `warpline down` and `warpline status` continue to work against it.
+ * `stacktether down` and `stacktether status` continue to work against it.
  */
 async function startDetached(
   name: string,
-  config: WarplineConfig,
+  config: StacktetherConfig,
   parsed: ReturnType<typeof parseArgs>,
   overrides: Record<string, string>,
   processes: ProcessConfig[],
@@ -447,7 +447,7 @@ async function startDetached(
   fs.closeSync(errFd);
 
   if (child.pid === undefined) {
-    throw new WarplineError('Could not start the background supervisor');
+    throw new StacktetherError('Could not start the background supervisor');
   }
 
   out.step(`supervisor started ${theme.dim(`(pid ${child.pid})`)}`);
@@ -488,7 +488,7 @@ async function startDetached(
           printReadySummary(name, processes, Date.now() - launchedAt);
           out.blank();
           out.note(
-            `${theme.code(`warpline logs ${name} -f`)} to follow ${glyph.sep} ${theme.code(`warpline down ${name}`)} to stop`,
+            `${theme.code(`stacktether logs ${name} -f`)} to follow ${glyph.sep} ${theme.code(`stacktether down ${name}`)} to stop`,
           );
           return 0;
         }
@@ -498,7 +498,7 @@ async function startDetached(
           out.error(`${theme.bold(failure.label)}: ${failure.message ?? failure.status}`);
         }
         out.blank();
-        out.note(`Logs: ${theme.code(`warpline logs ${name}`)}`);
+        out.note(`Logs: ${theme.code(`stacktether logs ${name}`)}`);
         return 1;
       }
     }
@@ -514,22 +514,22 @@ async function startDetached(
         : state && !isOurs && matchesProcess(state.supervisorPid, state.supervisorIdentity) ? state.supervisorPid : undefined;
 
       if (foreignPid !== undefined && isPidAlive(foreignPid)) {
-        throw new WarplineError(
+        throw new StacktetherError(
           `${name} is already being supervised by pid ${foreignPid}, so a second supervisor refused to start`,
           {
-            hint: `Stop it with \`warpline down ${name}\`, or \`warpline down --orphans\` if warpline has lost track of it.`,
+            hint: `Stop it with \`stacktether down ${name}\`, or \`stacktether down --orphans\` if stacktether has lost track of it.`,
           },
         );
       }
 
-      throw new WarplineError('The background supervisor exited before reporting any state', {
+      throw new StacktetherError('The background supervisor exited before reporting any state', {
         hint: `Check ${tildify(supervisorLog)} for details.`,
       });
     }
 
     if (Date.now() > deadline) {
       out.warn(`still not ready after ${formatDuration(timeoutMs)}; leaving it running in the background`);
-      out.note(`Check with ${theme.code(`warpline status ${name}`)}`);
+      out.note(`Check with ${theme.code(`stacktether status ${name}`)}`);
       return 0;
     }
   }

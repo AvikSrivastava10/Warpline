@@ -1,5 +1,5 @@
 import { parseArgs, flagBool, flagString, flagList, type FlagSpecs } from '../core/args.js';
-import { WarplineError } from '../core/errors.js';
+import { StacktetherError } from '../core/errors.js';
 import { loadConfigFile } from '../config/load.js';
 import { parseEnvOverrides } from '../env/resolve.js';
 import { ProcessLogger } from '../proc/logger.js';
@@ -9,7 +9,7 @@ import { claimProject } from '../state/ownership.js';
 
 /**
  * Internal entry point for detached mode. Not part of the public CLI surface:
- * `warpline up --detach` spawns this, and it becomes the long-lived owner of the
+ * `stacktether up --detach` spawns this, and it becomes the long-lived owner of the
  * process tree so the launching terminal can go away.
  */
 export const superviseFlags: FlagSpecs = {
@@ -27,7 +27,7 @@ export async function runSupervise(argv: string[]): Promise<number> {
   const name = flagString(parsed, 'name');
   const configFile = flagString(parsed, 'config');
   if (!name || !configFile) {
-    throw new WarplineError('__supervise requires --name and --config');
+    throw new StacktetherError('__supervise requires --name and --config');
   }
 
   const config = loadConfigFile(configFile);
@@ -36,7 +36,7 @@ export async function runSupervise(argv: string[]): Promise<number> {
     requested.size > 0 ? config.processes.filter((proc) => requested.has(proc.id)) : config.processes;
 
   if (processes.length === 0) {
-    throw new WarplineError('No matching processes to supervise');
+    throw new StacktetherError('No matching processes to supervise');
   }
 
   const release = await claimProject(name);
@@ -92,7 +92,7 @@ async function superviseProject(
   if (!outcome.ok && !flagBool(parsed, 'keep-going')) {
     await supervisor.stopAll('startup failed');
     await logger.close();
-    // State is intentionally left in place so `warpline status` can explain the
+    // State is intentionally left in place so `stacktether status` can explain the
     // failure after the fact.
     return 1;
   }

@@ -7,8 +7,8 @@ import type { ProcessConfig, ReadyProbe } from '../../src/config/types.js';
  * twenty defaults, so the factories default everything and take an override.
  */
 
-export const TEST_ROOT = path.resolve(path.sep, 'warpline-test-project');
-export const TEST_CONFIG_FILE = path.join(TEST_ROOT, 'warpline.yml');
+export const TEST_ROOT = path.resolve(path.sep, 'stacktether-test-project');
+export const TEST_CONFIG_FILE = path.join(TEST_ROOT, 'stacktether.yml');
 
 export function readyProbe(overrides: Partial<ReadyProbe> = {}): ReadyProbe {
   return {

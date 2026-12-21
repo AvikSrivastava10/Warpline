@@ -29,7 +29,7 @@ export interface ProcessCandidate {
   source: CandidateSource;
   /** Higher means "more likely what the user wants running". */
   score: number;
-  /** Shown next to the candidate during `warpline init`. */
+  /** Shown next to the candidate during `stacktether init`. */
   detail: string;
   /** Pre-ticked in the init picker. */
   recommended: boolean;
@@ -37,7 +37,7 @@ export interface ProcessCandidate {
 
 /**
  * Default dev-server ports and readiness log patterns per framework. Getting
- * these right is what makes `warpline init` produce a config with working
+ * these right is what makes `stacktether init` produce a config with working
  * readiness gating instead of a pile of blind `sleep`s.
  */
 const FRAMEWORK_SIGNATURES: ReadonlyArray<{
@@ -346,8 +346,8 @@ export interface DetectionResult {
 }
 
 /**
- * Inspects a directory and returns everything `warpline init` and
- * `warpline doctor` need. Pure inspection: nothing is written.
+ * Inspects a directory and returns everything `stacktether init` and
+ * `stacktether doctor` need. Pure inspection: nothing is written.
  */
 export function detectProject(root: string): DetectionResult {
   const pkg = readPackageJson(root);

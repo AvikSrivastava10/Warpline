@@ -7,10 +7,10 @@ const path = require('node:path');
 const net = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
 
-const state = mkdtempSync(path.join(tmpdir(), 'warpline-demo-'));
+const state = mkdtempSync(path.join(tmpdir(), 'stacktether-demo-'));
 const bin = path.join(__dirname, '../../dist/bin.js');
 const ports = [18431, 18432, 18433];
-const env = { ...process.env, WARPLINE_HOME: state, NO_COLOR: '1', WARPLINE_ASCII: '1' };
+const env = { ...process.env, STACKTETHER_HOME: state, NO_COLOR: '1', STACKTETHER_ASCII: '1' };
 let attemptedStart = false;
 
 async function launch() {
@@ -86,7 +86,7 @@ async function main() {
   }
   const response = await fetch('http://127.0.0.1:18433/', { signal: AbortSignal.timeout(3000) });
   assert.equal(response.status, 200);
-  assert.equal(await response.text(), 'web: hello from Warpline');
+  assert.equal(await response.text(), 'web: hello from Stacktether');
   assert.equal((run(['logs', '--only', 'migrate']).match(/MIGRATION_DONE/g) || []).length, 1);
   const { discoverSupervisors } = await import('../../dist/proc/discover.js');
   assert.equal((await discoverSupervisors()).filter(entry => entry.projectName === snapshot.name).length, 1);

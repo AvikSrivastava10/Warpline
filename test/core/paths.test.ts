@@ -1,7 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { paths, safeSlug, tildify, warplineHome } from '../../src/core/paths.js';
+import { paths, safeSlug, tildify, stacktetherHome } from '../../src/core/paths.js';
 import { createTempDir, removeTempDir, setEnv, type EnvGuard } from '../helpers/tmpdir.js';
 
 let guard: EnvGuard | undefined;
@@ -11,35 +11,35 @@ afterEach(() => {
   guard = undefined;
 });
 
-describe('warplineHome', () => {
+describe('stacktetherHome', () => {
   it('defaults to a dot directory in the user home', () => {
-    guard = setEnv({ WARPLINE_HOME: undefined });
-    expect(warplineHome()).toBe(path.join(os.homedir(), '.warpline'));
+    guard = setEnv({ STACKTETHER_HOME: undefined });
+    expect(stacktetherHome()).toBe(path.join(os.homedir(), '.stacktether'));
   });
 
   it('honours the override', () => {
-    guard = setEnv({ WARPLINE_HOME: path.join(os.tmpdir(), 'somewhere') });
-    expect(warplineHome()).toBe(path.resolve(path.join(os.tmpdir(), 'somewhere')));
+    guard = setEnv({ STACKTETHER_HOME: path.join(os.tmpdir(), 'somewhere') });
+    expect(stacktetherHome()).toBe(path.resolve(path.join(os.tmpdir(), 'somewhere')));
   });
 
   it('ignores a blank override', () => {
-    guard = setEnv({ WARPLINE_HOME: '   ' });
-    expect(warplineHome()).toBe(path.join(os.homedir(), '.warpline'));
+    guard = setEnv({ STACKTETHER_HOME: '   ' });
+    expect(stacktetherHome()).toBe(path.join(os.homedir(), '.stacktether'));
   });
 
   it('is read on every call, not captured at import', () => {
-    // The whole test suite depends on this: it is what allows WARPLINE_HOME to be
+    // The whole test suite depends on this: it is what allows STACKTETHER_HOME to be
     // repointed per test. Caching it would be a small optimisation that makes the
     // filesystem tiers untestable in isolation.
-    const first = createTempDir('warpline-paths-a-');
-    const second = createTempDir('warpline-paths-b-');
+    const first = createTempDir('stacktether-paths-a-');
+    const second = createTempDir('stacktether-paths-b-');
     try {
-      guard = setEnv({ WARPLINE_HOME: first });
-      expect(warplineHome()).toBe(first);
+      guard = setEnv({ STACKTETHER_HOME: first });
+      expect(stacktetherHome()).toBe(first);
       guard.restore();
 
-      guard = setEnv({ WARPLINE_HOME: second });
-      expect(warplineHome()).toBe(second);
+      guard = setEnv({ STACKTETHER_HOME: second });
+      expect(stacktetherHome()).toBe(second);
     } finally {
       removeTempDir(first);
       removeTempDir(second);
@@ -51,8 +51,8 @@ describe('paths layout', () => {
   let home: string;
 
   beforeEach(() => {
-    home = createTempDir('warpline-paths-');
-    guard = setEnv({ WARPLINE_HOME: home });
+    home = createTempDir('stacktether-paths-');
+    guard = setEnv({ STACKTETHER_HOME: home });
   });
 
   afterEach(() => {

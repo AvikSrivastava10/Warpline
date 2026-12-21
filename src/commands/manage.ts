@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { flagBool, parseArgs, renderFlagHelp, type FlagSpecs } from '../core/args.js';
-import { WarplineError } from '../core/errors.js';
+import { StacktetherError } from '../core/errors.js';
 import { glyph, out, theme } from '../core/ui.js';
 import { paths, tildify } from '../core/paths.js';
 import { isInteractive, promptConfirm } from '../core/prompt.js';
@@ -16,13 +16,13 @@ export const linkFlags: FlagSpecs = {
 
 export function linkHelp(): string {
   return [
-    `${theme.bold('warpline link')} ${theme.dim('[name]')}`,
+    `${theme.bold('stacktether link')} ${theme.dim('[name]')}`,
     '',
     'Registers the current directory in the global index under a memorable name,',
-    'so you can run `warpline up <name>` from anywhere. Also the way to repair an',
+    'so you can run `stacktether up <name>` from anywhere. Also the way to repair an',
     'entry after moving a project on disk.',
     '',
-    'The name defaults to whatever `name:` is set to in warpline.yml.',
+    'The name defaults to whatever `name:` is set to in stacktether.yml.',
     '',
     theme.dim('Options:'),
     ...renderFlagHelp(linkFlags),
@@ -35,8 +35,8 @@ export async function runLink(argv: string[]): Promise<number> {
 
   const configFile = findConfigFile(cwd);
   if (!configFile) {
-    throw new WarplineError(`No warpline.yml found in ${tildify(cwd)} or any parent directory`, {
-      hint: 'Run `warpline init` here first.',
+    throw new StacktetherError(`No stacktether.yml found in ${tildify(cwd)} or any parent directory`, {
+      hint: 'Run `stacktether init` here first.',
     });
   }
 
@@ -44,14 +44,14 @@ export async function runLink(argv: string[]): Promise<number> {
   const name = parsed.positionals[0]?.trim() ?? config.name;
 
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
-    throw new WarplineError(`"${name}" is not a valid project name`, {
+    throw new StacktetherError(`"${name}" is not a valid project name`, {
       hint: 'Use letters, digits, dots, dashes, and underscores; start with a letter or digit.',
     });
   }
 
   const existing = getProject(name);
   if (existing && path.resolve(existing.root) !== config.root && !flagBool(parsed, 'force')) {
-    throw new WarplineError(`"${name}" already points at ${tildify(existing.root)}`, {
+    throw new StacktetherError(`"${name}" already points at ${tildify(existing.root)}`, {
       hint: 'Pass --force to repoint it here, or choose a different name.',
     });
   }
@@ -60,7 +60,7 @@ export async function runLink(argv: string[]): Promise<number> {
   out.success(`${theme.bold(theme.accent(name))} ${theme.dim(glyph.arrow)} ${theme.dim(tildify(config.root))}`);
 
   if (name !== config.name) {
-    out.note(`warpline.yml says name: ${config.name}; the index entry is "${name}". Both work.`);
+    out.note(`stacktether.yml says name: ${config.name}; the index entry is "${name}". Both work.`);
   }
 
   return 0;
@@ -73,10 +73,10 @@ export const removeFlags: FlagSpecs = {
 
 export function removeHelp(): string {
   return [
-    `${theme.bold('warpline remove')} ${theme.dim('<name> [options]')}`,
+    `${theme.bold('stacktether remove')} ${theme.dim('<name> [options]')}`,
     '',
     'Removes a project from the global index. This never touches your repository',
-    'or its warpline.yml - only the saved name is forgotten.',
+    'or its stacktether.yml - only the saved name is forgotten.',
     '',
     theme.dim('Options:'),
     ...renderFlagHelp(removeFlags),
@@ -88,7 +88,7 @@ export async function runRemove(argv: string[]): Promise<number> {
   const query = parsed.positionals[0];
 
   if (!query) {
-    throw new WarplineError('Which project should be removed?', {
+    throw new StacktetherError('Which project should be removed?', {
       hint: `Saved projects: ${listProjects().map((entry) => entry.name).join(', ') || '(none)'}`,
     });
   }
@@ -97,8 +97,8 @@ export async function runRemove(argv: string[]): Promise<number> {
 
   const info = inspectRuntime(project.name);
   if (info && info.live.length > 0) {
-    throw new WarplineError(`"${project.name}" is still running`, {
-      hint: `Stop it first with \`warpline down ${project.name}\`.`,
+    throw new StacktetherError(`"${project.name}" is still running`, {
+      hint: `Stop it first with \`stacktether down ${project.name}\`.`,
     });
   }
 
@@ -133,7 +133,7 @@ export async function runRemove(argv: string[]): Promise<number> {
   }
 
   if (project.root && configExistsIn(project.root)) {
-    out.note(`warpline.yml is still at ${tildify(project.root)} - re-register it any time with \`warpline link\`.`);
+    out.note(`stacktether.yml is still at ${tildify(project.root)} - re-register it any time with \`stacktether link\`.`);
   }
 
   return 0;
@@ -143,7 +143,7 @@ export const renameFlags: FlagSpecs = {};
 
 export function renameHelp(): string {
   return [
-    `${theme.bold('warpline rename')} ${theme.dim('<old> <new>')}`,
+    `${theme.bold('stacktether rename')} ${theme.dim('<old> <new>')}`,
     '',
     'Renames a saved project in the global index.',
   ].join('\n');
@@ -154,14 +154,14 @@ export async function runRename(argv: string[]): Promise<number> {
   const [from, to] = parsed.positionals;
 
   if (!from || !to) {
-    throw new WarplineError('Usage: warpline rename <old-name> <new-name>');
+    throw new StacktetherError('Usage: stacktether rename <old-name> <new-name>');
   }
 
   const project = await resolveProjectLoosely(from);
   const info = inspectRuntime(project.name);
   if (info && info.live.length > 0) {
-    throw new WarplineError(`"${project.name}" is running; stop it before renaming`, {
-      hint: `warpline down ${project.name}`,
+    throw new StacktetherError(`"${project.name}" is running; stop it before renaming`, {
+      hint: `stacktether down ${project.name}`,
     });
   }
 
@@ -177,10 +177,10 @@ export const noteFlags: FlagSpecs = {
 
 export function noteHelp(): string {
   return [
-    `${theme.bold('warpline note')} ${theme.dim('[name] ["text"] [options]')}`,
+    `${theme.bold('stacktether note')} ${theme.dim('[name] ["text"] [options]')}`,
     '',
     'Attaches a reminder to a project, shown every time it starts. Stored in',
-    'warpline.yml, so it is shared with everyone who clones the repo.',
+    'stacktether.yml, so it is shared with everyone who clones the repo.',
     '',
     'With no text, prints the current note.',
     '',
@@ -188,15 +188,15 @@ export function noteHelp(): string {
     ...renderFlagHelp(noteFlags),
     '',
     theme.dim('Examples:'),
-    `  ${theme.code('warpline note "run pnpm db:migrate after pulling"')}`,
-    `  ${theme.code('warpline note myapp --clear')}`,
+    `  ${theme.code('stacktether note "run pnpm db:migrate after pulling"')}`,
+    `  ${theme.code('stacktether note myapp --clear')}`,
   ].join('\n');
 }
 
 export async function runNote(argv: string[]): Promise<number> {
   const parsed = parseArgs(argv, noteFlags);
 
-  // Disambiguate `warpline note <name> <text>` from `warpline note <text>`: a first
+  // Disambiguate `stacktether note <name> <text>` from `stacktether note <text>`: a first
   // positional only counts as a project name if it actually resolves to one.
   let nameArg: string | undefined;
   let textParts = [...parsed.positionals];
@@ -236,9 +236,9 @@ export const prunedFlags: FlagSpecs = {
 
 export function pruneHelp(): string {
   return [
-    `${theme.bold('warpline prune')} ${theme.dim('[options]')}`,
+    `${theme.bold('stacktether prune')} ${theme.dim('[options]')}`,
     '',
-    'Removes index entries whose folder or warpline.yml no longer exists, and clears',
+    'Removes index entries whose folder or stacktether.yml no longer exists, and clears',
     'stale runtime state left behind by reboots.',
     '',
     theme.dim('Options:'),
@@ -265,7 +265,7 @@ export async function runPrune(argv: string[]): Promise<number> {
   }
 
   if (broken.length > 0) {
-    out.write(theme.bold('Index entries with no warpline.yml:'));
+    out.write(theme.bold('Index entries with no stacktether.yml:'));
     for (const entry of broken) {
       out.write(`  ${theme.dim(glyph.dot)} ${entry.name} ${theme.dim(tildify(entry.root))}`);
     }
