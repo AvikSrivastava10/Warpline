@@ -44,6 +44,13 @@ async function waitFor(predicate) {
     "const leaf=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore',env});leaf.unref();",
     "const fs=require('fs');const timer=setInterval(()=>{if(fs.readFileSync('pids','utf8').trim()) clearInterval(timer)},20);",
   ].join('\n'));
+  fs.writeFileSync(path.join(root,'observed.cjs'), [
+    "const {spawn}=require('child_process');",
+    "const fs=require('fs');",
+    "const env={...process.env}; delete env.STACKTETHER_TREE_TOKEN;",
+    "const child=spawn(process.execPath,['leaf.cjs'],{detached:true,stdio:'ignore',env});child.unref();",
+    "setTimeout(()=>{},1500);",
+  ].join('\n'));
   unrelated=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});
   const original=processIdentity(unrelated.pid);
   try {
@@ -70,6 +77,16 @@ async function waitFor(predicate) {
       fs.writeFileSync(path.join(root,'stacktether.yml'), 'name: tree-test\nprocesses:\n  root: node parent.cjs\n');
     }
     if (process.platform === 'linux') console.log('PASS Linux detached descendants with tracking identifier stripped');
+    if (process.platform === 'darwin') {
+      fs.writeFileSync(path.join(root,'pids'),'');
+      fs.writeFileSync(path.join(root,'stacktether.yml'),
+        'name: tree-test\nprocesses:\n  observed:\n    command: node observed.cjs\n    kind: task\n');
+      cli('up');
+      const pid=Number(fs.readFileSync(path.join(root,'pids'),'utf8').trim());
+      assert.ok(pid > 0);
+      assert.equal(processIdentity(pid),undefined,'observed untagged descendant survived command exit');
+      console.log('PASS macOS observed untagged descendant cleaned after parent exit');
+    }
   } finally {
     try { cli('down','--force'); } catch(e) { console.error(e.message); }
     unrelated.kill();

@@ -108,7 +108,7 @@ export interface TerminateResult {
  */
 export async function terminateTree(
   pid: number | undefined,
-  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined; keepRoot?: boolean } = {},
+  options: { graceMs?: number; identity?: string | undefined; token?: string | undefined; keepRoot?: boolean; observed?: () => { pid: number; identity: string }[] } = {},
 ): Promise<TerminateResult> {
   if (pid === undefined) return { exited: true, forced: false };
   const identity = Object.hasOwn(options, 'identity') ? options.identity : processIdentity(pid);
@@ -120,6 +120,7 @@ export async function terminateTree(
     const records = [
       ...(root && matchesProcess(pid, identity) ? processTree(pid) : []),
       ...(!isWindows && options.token ? taggedProcesses(options.token) : []),
+      ...(options.observed?.() ?? []),
     ];
     for (const child of records) {
       if (child.pid === process.pid || (options.keepRoot && child.pid === pid)) continue;

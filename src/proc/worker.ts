@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { containWindowsWorker } from './windows-job.js';
 import { terminateTree } from './spawn.js';
 import { processIdentity } from './identity.js';
+import { DescendantTracker } from './descendant-tracker.js';
 import { becomeSubreaper, reapAdoptedChildren } from './linux-subreaper.js';
 
 const command = process.argv[2];
@@ -11,17 +12,23 @@ if (process.platform === 'win32') containWindowsWorker();
 if (process.platform === 'linux') becomeSubreaper();
 const child = spawn(command, { shell: shell || true, stdio: 'inherit', windowsHide: true });
 child.once('spawn', () => { if (process.send) process.send({ type: 'command-start' }); });
+const tracker = process.platform === 'darwin' ? new DescendantTracker(process.pid) : undefined;
+const trackingTimer = tracker ? setInterval(() => {
+  try { tracker.scan(); } catch { /* next scan may succeed */ }
+}, 100) : undefined;
+trackingTimer?.unref();
 let stopping = false;
 let commandExited = false;
 const token = process.env.STACKTETHER_TREE_TOKEN;
 async function cleanup(code: number) {
   if (stopping) return;
   stopping = true;
+  if (trackingTimer) clearInterval(trackingTimer);
   // Report the command exit immediately; asynchronous cleanup may take longer
   // than the supervisor's settle probe.
   if (process.send) process.send({ type: 'command-exit', code });
   if (process.platform !== 'win32') {
-    const result = await terminateTree(process.pid, { identity: processIdentity(process.pid), token, graceMs: 0, keepRoot: true });
+    const result = await terminateTree(process.pid, { identity: processIdentity(process.pid), token, graceMs: 0, keepRoot: true, observed: () => tracker?.scan() ?? [] });
     if (commandExited) reapAdoptedChildren();
     if (!result.exited) { console.error('Could not stop every descendant'); code = 1; }
   }

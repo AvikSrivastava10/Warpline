@@ -90,7 +90,7 @@ export function openTarget(pid: number, expected: string): ProcessTarget | undef
 }
 
 /** Snapshot descendants and their identities before opening termination targets. */
-export function processTree(pid: number): { pid: number; identity: string }[] {
+export function processTree(pid: number, additional: { pid: number; identity: string }[] = []): { pid: number; identity: string }[] {
   const output = windows
     ? execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
       'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CreationDate.ToUniversalTime().ToFileTimeUtc())" }'],
@@ -105,6 +105,9 @@ export function processTree(pid: number): { pid: number; identity: string }[] {
     return record ? [record] : [];
   });
   const result = new Set([pid]);
+  for (const entry of additional) {
+    if (rows.some(row => row.pid === entry.pid && row.identity === entry.identity)) result.add(entry.pid);
+  }
   if (!windows) for (const row of rows) if (row.group === pid) result.add(row.pid);
   for (;;) {
     const size = result.size;
