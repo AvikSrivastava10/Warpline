@@ -363,17 +363,29 @@ export class Supervisor {
       this.options.logger.note(config.id, `spawn error: ${error.message}`);
       exit.resolve({ code: null, signal: null });
     });
+    let commandExited = false;
+    const workerClosed = deferred<void>();
+    spawned.child.on('message', message => {
+      if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'command-exit' && 'code' in message && typeof message.code === 'number') {
+        commandExited = true;
+        exit.resolve({ code: message.code, signal: null });
+      }
+    });
     spawned.child.once('close', (code, signal) => {
-      managed.runtime.exitCode = code;
-      managed.runtime.signal = signal;
-      managed.runtime.pid = undefined;
-      managed.runtime.identity = undefined;
+      workerClosed.resolve();
+      if (managed.child === spawned.child) {
+        managed.runtime.exitCode = code;
+        managed.runtime.signal = signal;
+        managed.runtime.pid = undefined;
+        managed.runtime.identity = undefined;
+      }
       exit.resolve({ code, signal });
     });
 
     if (config.kind === 'service') this.setStatus(config.id, 'running');
 
     const outcome = await waiter.wait({ exited: exit.promise, aborted: this.abort.signal });
+    if (commandExited) await workerClosed.promise;
 
     // Shutdown owns termination and final statuses. A cancelled readiness wait
     // must not race it with a second kill or overwrite stopped with failed.
@@ -402,6 +414,7 @@ export class Supervisor {
 
       // Ready: now just watch for an unexpected exit.
       const info = await exit.promise;
+      if (commandExited) await workerClosed.promise;
 
       if (this.shuttingDown || managed.stopping) {
         this.setStatus(config.id, 'stopped', 'stopped by stacktether');

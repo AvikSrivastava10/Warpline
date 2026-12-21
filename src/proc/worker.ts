@@ -14,10 +14,14 @@ const token = process.env.STACKTETHER_TREE_TOKEN;
 async function cleanup(code: number) {
   if (stopping) return;
   stopping = true;
+  // Report the command exit immediately; asynchronous cleanup may take longer
+  // than the supervisor's settle probe.
+  if (process.send) process.send({ type: 'command-exit', code });
   if (process.platform !== 'win32') {
     await terminateTree(child.pid, { identity, token, graceMs: 0 });
   }
   process.exitCode = code;
+  if (process.connected) process.disconnect();
 }
 if (process.platform !== 'win32') {
   process.on('SIGTERM', () => { void cleanup(1); });
@@ -25,7 +29,7 @@ if (process.platform !== 'win32') {
 }
 child.once('error', error => {
   console.error(error.message);
-  process.exitCode = 1;
+  void cleanup(1);
 });
 child.once('exit', (code, signal) => {
   void cleanup(signal ? 1 : code ?? 1);

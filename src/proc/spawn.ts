@@ -50,7 +50,7 @@ export function spawnShellCommand(options: SpawnCommandOptions): SpawnedProcess 
     env: { ...options.env, STACKTETHER_TREE_TOKEN: token },
     detached: !isWindows,
     windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
 
   return {
