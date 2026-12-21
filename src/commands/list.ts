@@ -13,7 +13,7 @@ export const listFlags: FlagSpecs = {
 
 export function listHelp(): string {
   return [
-    `${theme.bold('stacktether list')} ${theme.dim('[options]')}`,
+    `${theme.bold('warpline list')} ${theme.dim('[options]')}`,
     '',
     'Lists saved projects, most recently used first, with a marker for the ones',
     'currently running.',
@@ -62,7 +62,7 @@ export async function runList(argv: string[]): Promise<number> {
   if (projects.length === 0) {
     out.note('No saved projects yet.');
     out.blank();
-    out.note(`Run ${theme.code('stacktether init')} inside a project to save it.`);
+    out.note(`Run ${theme.code('warpline init')} inside a project to save it.`);
     return 0;
   }
 
@@ -99,11 +99,11 @@ export async function runList(argv: string[]): Promise<number> {
   if (broken.length > 0) {
     out.blank();
     out.warn(
-      `${broken.length} project${broken.length === 1 ? '' : 's'} point at a folder with no stacktether.yml: ${broken
+      `${broken.length} project${broken.length === 1 ? '' : 's'} point at a folder with no warpline.yml: ${broken
         .map((entry) => entry.name)
         .join(', ')}`,
     );
-    out.note(`Fix with ${theme.code('stacktether link <name>')} from the new location, or ${theme.code('stacktether remove <name>')}.`);
+    out.note(`Fix with ${theme.code('warpline link <name>')} from the new location, or ${theme.code('warpline remove <name>')}.`);
   }
 
   return 0;

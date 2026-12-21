@@ -5,7 +5,7 @@ import { createTempDir, removeTempDir, writeTree } from '../helpers/tmpdir.js';
 let root: string;
 
 beforeEach(() => {
-  root = createTempDir('stacktether-detect-candidates-');
+  root = createTempDir('warpline-detect-candidates-');
 });
 
 afterEach(() => {

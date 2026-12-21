@@ -22,8 +22,8 @@ describe('wantsHelp', () => {
 
   describe('the passthrough boundary', () => {
     it('does not claim a child process’s --help', () => {
-      // `stacktether exec -- npm --help` has to run npm's help. Before the boundary
-      // existed, stacktether printed its own and never ran anything, so no flag named
+      // `warpline exec -- npm --help` has to run npm's help. Before the boundary
+      // existed, warpline printed its own and never ran anything, so no flag named
       // --help or -h could be passed through to any child at all.
       expect(wantsHelp(['--', 'npm', '--help'])).toBe(false);
       expect(wantsHelp(['--', 'node', '-h'])).toBe(false);

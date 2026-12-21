@@ -4,37 +4,37 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 /**
- * All Stacktether global state lives under a single root so it is trivially
- * inspectable and deletable. `STACKTETHER_HOME` exists so tests (and users with
+ * All Warpline global state lives under a single root so it is trivially
+ * inspectable and deletable. `WARPLINE_HOME` exists so tests (and users with
  * unusual setups) can relocate it without touching real state.
  */
-export function stacktetherHome(): string {
-  const override = process.env.STACKTETHER_HOME;
+export function warplineHome(): string {
+  const override = process.env.WARPLINE_HOME;
   if (override && override.trim().length > 0) return path.resolve(override);
-  return path.join(os.homedir(), '.stacktether');
+  return path.join(os.homedir(), '.warpline');
 }
 
 export const paths = {
-  home: stacktetherHome,
+  home: warplineHome,
 
   /** Global index mapping a memorable name -> project root on disk. */
-  registryFile: () => path.join(stacktetherHome(), 'registry.json'),
+  registryFile: () => path.join(warplineHome(), 'registry.json'),
 
   /** User-level preferences (log caps, default mode, etc). */
-  settingsFile: () => path.join(stacktetherHome(), 'settings.json'),
+  settingsFile: () => path.join(warplineHome(), 'settings.json'),
 
   /** Runtime state: which PIDs are live for a project right now. */
-  stateDir: () => path.join(stacktetherHome(), 'state'),
-  stateFile: (name: string) => path.join(stacktetherHome(), 'state', `${safeSlug(name)}.json`),
+  stateDir: () => path.join(warplineHome(), 'state'),
+  stateFile: (name: string) => path.join(warplineHome(), 'state', `${safeSlug(name)}.json`),
 
   /** Captured stdout/stderr, one file per process. */
-  logDir: (name: string) => path.join(stacktetherHome(), 'logs', safeSlug(name)),
+  logDir: (name: string) => path.join(warplineHome(), 'logs', safeSlug(name)),
   logFile: (name: string, proc: string) =>
-    path.join(stacktetherHome(), 'logs', safeSlug(name), `${safeSlug(proc)}.log`),
+    path.join(warplineHome(), 'logs', safeSlug(name), `${safeSlug(proc)}.log`),
 
   /** Supervisor bookkeeping for detached runs. */
-  runDir: () => path.join(stacktetherHome(), 'run'),
-  supervisorLog: (name: string) => path.join(stacktetherHome(), 'run', `${safeSlug(name)}.supervisor.log`),
+  runDir: () => path.join(warplineHome(), 'run'),
+  supervisorLog: (name: string) => path.join(warplineHome(), 'run', `${safeSlug(name)}.supervisor.log`),
 };
 
 /**

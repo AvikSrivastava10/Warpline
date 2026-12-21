@@ -121,7 +121,7 @@ export function processTree(pid: number, additional: { pid: number; identity: st
  * including reparented processes and children that call setsid(). */
 export function taggedProcesses(token: string): { pid: number; identity: string }[] {
   if (!/^[a-f0-9-]{36}$/i.test(token) || windows) return [];
-  const marker = 'STACKTETHER_TREE_TOKEN=' + token;
+  const marker = 'WARPLINE_TREE_TOKEN=' + token;
   if (linux) {
     return fs.readdirSync('/proc').filter(name => /^\d+$/.test(name)).flatMap(name => {
       try {

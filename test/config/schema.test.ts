@@ -2,12 +2,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CONFIG_VERSION, normalizeConfig } from '../../src/config/schema.js';
 import { ConfigError } from '../../src/core/errors.js';
-import type { ProcessConfig, StacktetherConfig } from '../../src/config/types.js';
+import type { ProcessConfig, WarplineConfig } from '../../src/config/types.js';
 import { TEST_CONFIG_FILE, TEST_ROOT } from '../helpers/factories.js';
 
 const FALLBACK_NAME = 'folder-name';
 
-function normalize(raw: unknown): StacktetherConfig {
+function normalize(raw: unknown): WarplineConfig {
   return normalizeConfig(raw, TEST_CONFIG_FILE, FALLBACK_NAME);
 }
 
@@ -81,7 +81,7 @@ describe('normalizeConfig', () => {
     });
 
     it('permits $schema so editors can be pointed at a schema', () => {
-      expect(() => normalize({ $schema: './stacktether.schema.json', processes: { web: 'x' } })).not.toThrow();
+      expect(() => normalize({ $schema: './warpline.schema.json', processes: { web: 'x' } })).not.toThrow();
     });
 
     it('does not advertise $schema in the list of expected keys', () => {
@@ -96,7 +96,7 @@ describe('normalizeConfig', () => {
 
     it('rejects a version this build cannot understand', () => {
       expect(problemsOf({ version: CONFIG_VERSION + 1, processes: { web: 'x' } }).join('\n')).toContain(
-        'upgrade stacktether',
+        'upgrade warpline',
       );
     });
 
@@ -196,7 +196,7 @@ describe('normalizeConfig', () => {
     });
 
     it('refuses to escape the project root', () => {
-      // A stacktether.yml arrives with a cloned repo, so `cwd: ../..` must not work.
+      // A warpline.yml arrives with a cloned repo, so `cwd: ../..` must not work.
       expect(problemsOf({ processes: { web: { command: 'x', cwd: '../outside' } } }).join('\n')).toContain(
         'must stay inside the project root',
       );
@@ -416,7 +416,7 @@ describe('normalizeConfig', () => {
       expect(processFrom({ command: 'x', open: false }).open).toBeUndefined();
     });
 
-    // `open` reaches the platform's URL handler, and a stacktether.yml arrives with
+    // `open` reaches the platform's URL handler, and a warpline.yml arrives with
     // any cloned repository, so the accepted set is narrowed to http(s).
     it('rejects a file: URL', () => {
       expect(problemsOf({ processes: { web: { command: 'x', open: 'file:///etc/passwd' } } }).join('\n')).toContain(

@@ -41,7 +41,7 @@ export interface EnvGuard {
  *
  * Safe because the suite runs single-worker and without file parallelism, so no
  * two tests are mutating `process.env` at once. `core/paths.ts` reads
- * `STACKTETHER_HOME` on every call rather than caching it at import, which is what
+ * `WARPLINE_HOME` on every call rather than caching it at import, which is what
  * makes pointing it at a temp directory per test work at all.
  */
 export function setEnv(values: Record<string, string | undefined>): EnvGuard {

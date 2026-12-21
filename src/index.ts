@@ -1,12 +1,12 @@
 /**
- * Programmatic entry point. Stacktether is primarily a CLI, but the pieces are
+ * Programmatic entry point. Warpline is primarily a CLI, but the pieces are
  * exported so they can be embedded in other tooling or tested directly.
  */
 export { runCli, reportError } from './cli.js';
 export { getVersion } from './version.js';
 
 export type {
-  StacktetherConfig,
+  WarplineConfig,
   ProcessConfig,
   EnvConfig,
   HooksConfig,
@@ -34,4 +34,4 @@ export { terminateTree, spawnShellCommand } from './proc/spawn.js';
 export { listProjects, getProject, upsertProject, removeProject } from './state/registry.js';
 export { inspectRuntime, isProjectRunning, listRuntimeNames } from './state/runtime.js';
 
-export { StacktetherError, ConfigError } from './core/errors.js';
+export { WarplineError, ConfigError } from './core/errors.js';

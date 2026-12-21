@@ -5,13 +5,13 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     environment: 'node',
     /**
-     * Stacktether decides colour support and glyph fallbacks once, at module load,
+     * Warpline decides colour support and glyph fallbacks once, at module load,
      * from the environment. Pinning both here keeps rendered output stable and
      * diffable instead of varying with whatever terminal ran the suite.
      */
     env: {
       NO_COLOR: '1',
-      STACKTETHER_ASCII: '1',
+      WARPLINE_ASCII: '1',
     },
     clearMocks: true,
     restoreMocks: true,

@@ -1,5 +1,5 @@
 /**
- * Name matching for `stacktether up myproj` -> `myproject`. Ranked rather than
+ * Name matching for `warpline up myproj` -> `myproject`. Ranked rather than
  * boolean so callers can auto-accept a single confident match and prompt when
  * the result is genuinely ambiguous.
  */

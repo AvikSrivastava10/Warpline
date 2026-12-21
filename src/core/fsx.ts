@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ensureDir } from './paths.js';
-import { StacktetherError } from './errors.js';
+import { WarplineError } from './errors.js';
 
 /**
  * Write-to-temp-then-rename. Two reasons this matters here: a Ctrl-C midway
  * through writing state must not leave a truncated JSON file that bricks every
- * later command, and two `stacktether up` calls racing on the registry must not
+ * later command, and two `warpline up` calls racing on the registry must not
  * interleave partial writes.
  */
 export function writeFileAtomic(file: string, contents: string): void {
@@ -32,7 +32,7 @@ export function writeJsonAtomic(file: string, value: unknown): void {
 
 /**
  * Reads JSON, returning the fallback for both "missing" and "corrupt". A
- * corrupt state file should never be fatal: the worst case is that Stacktether
+ * corrupt state file should never be fatal: the worst case is that Warpline
  * forgets what was running, which is recoverable, whereas hard-failing every
  * command until the user hand-edits JSON is not.
  */
@@ -118,8 +118,8 @@ export async function withLock<T>(
       }
 
       if (Date.now() > deadline) {
-        throw new StacktetherError(`Timed out waiting for lock at ${lockPath}`, {
-          hint: 'Another stacktether process may be mid-write. Retry, or delete the lock directory if nothing else is running.',
+        throw new WarplineError(`Timed out waiting for lock at ${lockPath}`, {
+          hint: 'Another warpline process may be mid-write. Retry, or delete the lock directory if nothing else is running.',
         });
       }
 
@@ -139,7 +139,7 @@ export async function withLock<T>(
 }
 
 /**
- * A pending sleep deliberately keeps the event loop alive. Stacktether waits on
+ * A pending sleep deliberately keeps the event loop alive. Warpline waits on
  * sleeps in places where nothing else holds the process open -- polling for a
  * detached supervisor's state, for instance -- so an unref'd timer here would
  * let the CLI exit mid-wait and silently skip the rest of its work.

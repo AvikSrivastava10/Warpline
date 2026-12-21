@@ -25,7 +25,7 @@ export interface SpawnedProcess {
 }
 
 /**
- * Spawns a shell command with its output piped back to Stacktether.
+ * Spawns a shell command with its output piped back to Warpline.
  *
  * `detached` is set on POSIX only, and that asymmetry is deliberate.
  *
@@ -33,7 +33,7 @@ export interface SpawnedProcess {
  * looks: `npm run dev` is a shell that spawns npm that spawns node, so
  * signalling just the shell leaves the real dev server orphaned and still
  * holding port 3000. A process group lets one signal reach the whole tree. It
- * also shields children from the terminal's Ctrl-C so Stacktether can run an ordered
+ * also shields children from the terminal's Ctrl-C so Warpline can run an ordered
  * shutdown rather than having everything die at once.
  *
  * On Windows, `detached` gives the child its own console, and anything it writes
@@ -47,7 +47,7 @@ export function spawnShellCommand(options: SpawnCommandOptions): SpawnedProcess 
   const worker = existsSync(adjacent) ? adjacent : fileURLToPath(new URL('../../dist/proc/worker.js', import.meta.url));
   const child = spawn(process.execPath, [worker, options.command, options.shell ?? ''], {
     cwd: options.cwd,
-    env: { ...options.env, STACKTETHER_TREE_TOKEN: token },
+    env: { ...options.env, WARPLINE_TREE_TOKEN: token },
     detached: !isWindows,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
@@ -193,7 +193,7 @@ export function runToCompletion(
           void terminateTree(child.pid, { graceMs: 2000, identity, token });
           if (!settled) {
             settled = true;
-            resolve({ code: null, signal: 'SIGTERM', output: output + '\n[stacktether] timed out' });
+            resolve({ code: null, signal: 'SIGTERM', output: output + '\n[warpline] timed out' });
           }
         }, options.timeoutMs)
       : undefined;
@@ -238,7 +238,7 @@ export async function openUrl(url: string): Promise<void> {
     // Deliberately not `cmd /c start`. cmd reads `&`, `|`, and `^` as command
     // separators, and Node only wraps an argument in quotes when it contains
     // whitespace -- so `http://localhost:3000&calc` reaches cmd unquoted and
-    // runs `calc`. Since `open:` comes from a repo-committed stacktether.yml, that
+    // runs `calc`. Since `open:` comes from a repo-committed warpline.yml, that
     // turned cloning a repository into arbitrary command execution.
     //
     // `rundll32` is executed directly with no shell involved, so the URL stays a

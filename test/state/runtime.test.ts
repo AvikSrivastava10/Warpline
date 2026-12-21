@@ -22,8 +22,8 @@ let home: string;
 let guard: EnvGuard;
 
 beforeEach(() => {
-  home = createTempDir('stacktether-runtime-');
-  guard = setEnv({ STACKTETHER_HOME: home });
+  home = createTempDir('warpline-runtime-');
+  guard = setEnv({ WARPLINE_HOME: home });
 });
 
 afterEach(() => {
@@ -57,7 +57,7 @@ function stateWith(processes: ProcessRuntime[], supervisorPid = process.pid): Pr
   const state = createRuntime({
     name: 'demo',
     root: home,
-    configFile: `${home}/stacktether.yml`,
+    configFile: `${home}/warpline.yml`,
     mode: 'detached',
   });
   state.supervisorPid = supervisorPid;

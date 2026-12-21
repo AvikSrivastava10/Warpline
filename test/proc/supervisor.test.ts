@@ -28,9 +28,9 @@ let home: string;
 let guard: EnvGuard;
 
 beforeEach(() => {
-  root = createTempDir('stacktether-orch-');
-  home = createTempDir('stacktether-orch-home-');
-  guard = setEnv({ STACKTETHER_HOME: home, MARKER: undefined, LISTEN_DELAY: undefined });
+  root = createTempDir('warpline-orch-');
+  home = createTempDir('warpline-orch-home-');
+  guard = setEnv({ WARPLINE_HOME: home, MARKER: undefined, LISTEN_DELAY: undefined });
 });
 
 afterEach(() => {
@@ -333,7 +333,7 @@ describe('what the child process actually receives', () => {
         '  web:',
         `    command: ${dumpenv}`,
         `    port: ${port}`,
-        '    ready: { log: "STACKTETHER_PROCESS=web", timeout: 8000 }',
+        '    ready: { log: "WARPLINE_PROCESS=web", timeout: 8000 }',
       ].join('\n'),
     );
     fs.writeFileSync(`${root}/.env`, 'FROM_FILE=from-the-env-file\n', 'utf8');
@@ -346,9 +346,9 @@ describe('what the child process actually receives', () => {
     const output = readLogTail(logFile, 40).join('\n');
 
     expect(output).toContain(`PORT=${port}`);
-    expect(output).toContain('STACKTETHER=1');
-    expect(output).toContain('STACKTETHER_PROJECT=envcheck');
-    expect(output).toContain('STACKTETHER_PROCESS=web');
+    expect(output).toContain('WARPLINE=1');
+    expect(output).toContain('WARPLINE_PROJECT=envcheck');
+    expect(output).toContain('WARPLINE_PROCESS=web');
     expect(output).toContain('FROM_FILE=from-the-env-file');
   }, 30_000);
 
@@ -372,7 +372,7 @@ describe('what the child process actually receives', () => {
       logFile = supervisor.runtime.processes.web?.logFile as string;
     });
 
-    // `stacktether logs` depends on this still being readable after shutdown.
+    // `warpline logs` depends on this still being readable after shutdown.
     expect(fs.existsSync(logFile)).toBe(true);
     expect(readLogTail(logFile, 40).join('\n')).toContain('durable output');
     expect(logFile.startsWith(home)).toBe(true);

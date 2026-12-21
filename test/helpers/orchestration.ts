@@ -6,7 +6,7 @@ import { ProcessLogger } from '../../src/proc/logger.js';
 import { Supervisor, type StartOutcome } from '../../src/proc/supervisor.js';
 import { buildShellCommand } from '../../src/proc/spawn.js';
 import { readRuntime, type ProjectRuntime } from '../../src/state/runtime.js';
-import type { StacktetherConfig } from '../../src/config/types.js';
+import type { WarplineConfig } from '../../src/config/types.js';
 import { writeTree } from './tmpdir.js';
 
 /**
@@ -48,7 +48,7 @@ export const CHILD_SCRIPTS: Record<string, string> = {
 
   // Reports selected environment values so injection can be observed.
   'dumpenv.cjs': [
-    "const keys = ['PORT', 'STACKTETHER', 'STACKTETHER_PROJECT', 'STACKTETHER_PROCESS', 'FROM_FILE'];",
+    "const keys = ['PORT', 'WARPLINE', 'WARPLINE_PROJECT', 'WARPLINE_PROCESS', 'FROM_FILE'];",
     "console.log(keys.map((k) => k + '=' + (process.env[k] ?? '')).join(' '));",
     'setInterval(() => {}, 1000);',
   ].join('\n'),
@@ -85,10 +85,10 @@ export function freePort(): Promise<number> {
   });
 }
 
-/** Writes the child scripts plus a stacktether.yml, and loads the config. */
-export function fixtureConfig(root: string, stacktetherYml: string): StacktetherConfig {
-  writeTree(root, { ...CHILD_SCRIPTS, 'stacktether.yml': stacktetherYml });
-  return loadConfigFile(path.join(root, 'stacktether.yml'));
+/** Writes the child scripts plus a warpline.yml, and loads the config. */
+export function fixtureConfig(root: string, warplineYml: string): WarplineConfig {
+  writeTree(root, { ...CHILD_SCRIPTS, 'warpline.yml': warplineYml });
+  return loadConfigFile(path.join(root, 'warpline.yml'));
 }
 
 export interface RunResult {
@@ -104,7 +104,7 @@ export interface RunResult {
  * test fail in a way that looks unrelated to the test that leaked it.
  */
 export async function withSupervisor(
-  config: StacktetherConfig,
+  config: WarplineConfig,
   body: (result: RunResult) => Promise<void> | void,
   options: { projectName?: string; keepGoing?: boolean } = {},
 ): Promise<void> {

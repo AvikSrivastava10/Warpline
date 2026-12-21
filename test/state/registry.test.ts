@@ -18,8 +18,8 @@ let home: string;
 let guard: EnvGuard;
 
 beforeEach(() => {
-  home = createTempDir('stacktether-registry-');
-  guard = setEnv({ STACKTETHER_HOME: home });
+  home = createTempDir('warpline-registry-');
+  guard = setEnv({ WARPLINE_HOME: home });
 });
 
 afterEach(() => {
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('the registry is isolated from real user state', () => {
-  it('writes under STACKTETHER_HOME rather than the home directory', async () => {
+  it('writes under WARPLINE_HOME rather than the home directory', async () => {
     await upsertProject('demo', '/somewhere');
     expect(paths.registryFile().startsWith(home)).toBe(true);
     expect(fs.existsSync(path.join(home, 'registry.json'))).toBe(true);

@@ -1,4 +1,4 @@
-import { StacktetherError } from './core/errors.js';
+import { WarplineError } from './core/errors.js';
 import { out, theme, glyph } from './core/ui.js';
 import { getVersion } from './version.js';
 import { COMMAND_ALIASES } from './commands/names.js';
@@ -7,7 +7,7 @@ type Runner = (argv: string[]) => Promise<number>;
 
 interface CommandSpec {
   summary: string;
-  /** Lazily imported so `stacktether list` never loads the supervisor. */
+  /** Lazily imported so `warpline list` never loads the supervisor. */
   load: () => Promise<{ run: Runner; help: () => string }>;
   hidden?: boolean;
   group: 'project' | 'lifecycle' | 'inspect' | 'setup';
@@ -15,12 +15,12 @@ interface CommandSpec {
 
 /**
  * Command modules are imported on demand. It keeps startup fast (a bare
- * `stacktether list` touches only the registry) and means a syntax error in one
+ * `warpline list` touches only the registry) and means a syntax error in one
  * command cannot stop the whole CLI from running.
  */
 const COMMANDS: Record<string, CommandSpec> = {
   init: {
-    summary: 'Detect this project and write a stacktether.yml',
+    summary: 'Detect this project and write a warpline.yml',
     group: 'setup',
     load: async () => {
       const mod = await import('./commands/init.js');
@@ -148,7 +148,7 @@ const COMMANDS: Record<string, CommandSpec> = {
     },
   },
   'shell-init': {
-    summary: 'Emit shell integration so `stacktether cd` works, plus completions',
+    summary: 'Emit shell integration so `warpline cd` works, plus completions',
     group: 'setup',
     load: async () => {
       const mod = await import('./commands/shellInit.js');
@@ -175,9 +175,9 @@ const GROUP_TITLES: Record<CommandSpec['group'], string> = {
 
 function renderHelp(): string {
   const lines: string[] = [
-    `${theme.bold(theme.accent('stacktether'))} ${theme.dim(getVersion())}  ${theme.dim('- save and restore your whole project context under one name')}`,
+    `${theme.bold(theme.accent('warpline'))} ${theme.dim(getVersion())}  ${theme.dim('- save and restore your whole project context under one name')}`,
     '',
-    `${theme.dim('Usage:')} stacktether <command> [name] [options]`,
+    `${theme.dim('Usage:')} warpline <command> [name] [options]`,
     '',
   ];
 
@@ -197,11 +197,11 @@ function renderHelp(): string {
 
   lines.push(
     theme.dim('Getting started'),
-    `  ${theme.code('stacktether init')}          in a project, to describe how it starts`,
-    `  ${theme.code('stacktether up')}            start it (or ${theme.code('stacktether up <name>')} from anywhere)`,
-    `  ${theme.code('stacktether status --all')}  see everything running`,
+    `  ${theme.code('warpline init')}          in a project, to describe how it starts`,
+    `  ${theme.code('warpline up')}            start it (or ${theme.code('warpline up <name>')} from anywhere)`,
+    `  ${theme.code('warpline status --all')}  see everything running`,
     '',
-    `${theme.dim('Any command:')} stacktether <command> --help`,
+    `${theme.dim('Any command:')} warpline <command> --help`,
   );
 
   return lines.join('\n');
@@ -247,8 +247,8 @@ async function suggestCommands(input: string): Promise<string[]> {
  * True when the user is asking for a command's own help.
  *
  * Scanning stops at the first bare `--`, because everything after it belongs to a
- * child process. Without that boundary `stacktether exec -- npm --help` printed
- * stacktether's help instead of running npm's, which made it impossible to pass
+ * child process. Without that boundary `warpline exec -- npm --help` printed
+ * warpline's help instead of running npm's, which made it impossible to pass
  * `--help` or `-h` through to anything.
  */
 export function wantsHelp(rest: string[]): boolean {
@@ -263,7 +263,7 @@ export async function runCli(argv: string[]): Promise<number> {
   const [first, ...rest] = argv;
 
   if (first === undefined || first === 'help' || first === '--help' || first === '-h') {
-    // `stacktether help up` should show the help for `up`, not the global help.
+    // `warpline help up` should show the help for `up`, not the global help.
     const topic = rest[0] ? resolveCommandName(rest[0]) : undefined;
     if (topic) {
       const { help } = await (COMMANDS[topic] as CommandSpec).load();
@@ -284,12 +284,12 @@ export async function runCli(argv: string[]): Promise<number> {
     const suggestions = await suggestCommands(first);
     const hint =
       suggestions.length === 1
-        ? `Did you mean \`stacktether ${suggestions[0]}\`?`
+        ? `Did you mean \`warpline ${suggestions[0]}\`?`
         : suggestions.length > 1
           ? `Did you mean: ${suggestions.join(', ')}?`
-          : 'Run `stacktether help` to see the available commands.';
+          : 'Run `warpline help` to see the available commands.';
 
-    throw new StacktetherError(`Unknown command: ${first}`, { hint, exitCode: 2 });
+    throw new WarplineError(`Unknown command: ${first}`, { hint, exitCode: 2 });
   }
 
   const spec = COMMANDS[name] as CommandSpec;
@@ -303,9 +303,9 @@ export async function runCli(argv: string[]): Promise<number> {
   return run(rest);
 }
 
-/** Prints a StacktetherError the way a CLI should: message, then what to do about it. */
+/** Prints a WarplineError the way a CLI should: message, then what to do about it. */
 export function reportError(error: unknown): number {
-  if (error instanceof StacktetherError) {
+  if (error instanceof WarplineError) {
     out.error(error.message);
     if (error.hint) out.note(`  ${glyph.arrow} ${error.hint}`);
     return error.exitCode;
@@ -313,10 +313,10 @@ export function reportError(error: unknown): number {
 
   const err = error as Error;
   out.error(err?.message ?? String(error));
-  if (err?.stack && process.env.STACKTETHER_DEBUG === '1') {
+  if (err?.stack && process.env.WARPLINE_DEBUG === '1') {
     process.stderr.write(theme.dim(err.stack) + '\n');
   } else {
-    out.note('  Set STACKTETHER_DEBUG=1 for a stack trace.');
+    out.note('  Set WARPLINE_DEBUG=1 for a stack trace.');
   }
   return 1;
 }

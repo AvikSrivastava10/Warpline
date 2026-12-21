@@ -21,7 +21,7 @@ export const statusFlags: FlagSpecs = {
 
 export function statusHelp(): string {
   return [
-    `${theme.bold('stacktether status')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('warpline status')} ${theme.dim('[name] [options]')}`,
     '',
     'Shows what is actually running right now: PIDs verified against the OS,',
     'uptime, restart counts, and whether each declared port is answering.',
@@ -94,7 +94,7 @@ async function printProject(name: string, options: { probe: boolean; only: strin
   out.write(`${header}  ${uptime}  ${mode}  ${theme.dim(tildify(info.state.root))}`);
 
   if (running && info.state.mode === 'detached' && !info.supervisorAlive) {
-    out.warn('  the supervisor is gone but child processes are still alive; `stacktether down` will clean them up');
+    out.warn('  the supervisor is gone but child processes are still alive; `warpline down` will clean them up');
   }
 
   const portStatus = options.probe && running ? await probePorts(processes) : new Map<number, boolean>();
@@ -221,7 +221,7 @@ export async function runStatus(argv: string[]): Promise<number> {
     if (entry) {
       out.blank();
       out.note(
-        `last started ${formatRelative(entry.lastUsedAt)} ${glyph.sep} ${theme.code(`stacktether up ${project.name}`)} to start it`,
+        `last started ${formatRelative(entry.lastUsedAt)} ${glyph.sep} ${theme.code(`warpline up ${project.name}`)} to start it`,
       );
     }
   }

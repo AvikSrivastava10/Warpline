@@ -2,12 +2,12 @@ import { processIdentity } from './identity.js';
 import { execFile } from 'node:child_process';
 
 /**
- * Finds Stacktether supervisor processes by asking the OS, rather than by reading
- * Stacktether's own state.
+ * Finds Warpline supervisor processes by asking the OS, rather than by reading
+ * Warpline's own state.
  *
  * This exists to close a real gap: a detached supervisor lives independently of
- * the state file that describes it. Delete `~/.stacktether/state`, restore a machine
- * image, or hit a corrupt write, and the supervisor keeps running while Stacktether
+ * the state file that describes it. Delete `~/.warpline/state`, restore a machine
+ * image, or hit a corrupt write, and the supervisor keeps running while Warpline
  * has no record of it -- invisible to `status` and unreachable by `down`.
  * Scanning the process table is the only way back to a consistent picture.
  */

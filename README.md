@@ -1,22 +1,22 @@
-# Stacktether
+# Warpline
 
 Start a development stack from one terminal, even when its services need to come up in a particular order.
 
 ```sh
-stacktether up
+warpline up
 ```
 
-Stacktether reads a project's startup recipe, starts its processes, waits for their readiness checks, and streams their output. The same recipe works from a terminal, a script, or an AI coding editor. A detached run keeps the services running when you close the terminal.
+Warpline reads a project's startup recipe, starts its processes, waits for their readiness checks, and streams their output. The same recipe works from a terminal, a script, or an AI coding editor. A detached run keeps the services running when you close the terminal.
 
 [![CI](https://github.com/AvikSrivastava10/Warpline/actions/workflows/ci.yml/badge.svg)](https://github.com/AvikSrivastava10/Warpline/actions/workflows/ci.yml)
 
 ## Installation
 
-Install from npm once the first release is published:
+The planned npm package is scoped because the unscoped name is occupied. Once published:
 
 ```sh
-npm install --global stacktether
-stacktether --version
+npm install --global @aviksrivastava10/warpline
+warpline --version
 ```
 
 Requires Node.js 18.17 or newer on Windows, macOS or Linux. Process identity and termination use the native Koffi bindings. Linux requires a kernel with pidfd support (5.3 or newer); native process handling is tested on the current GitHub-hosted runners.
@@ -24,17 +24,17 @@ Requires Node.js 18.17 or newer on Windows, macOS or Linux. Process identity and
 To build from source now:
 
 ```sh
-git clone https://github.com/AvikSrivastava10/Warpline.git stacktether
-cd stacktether
+git clone https://github.com/AvikSrivastava10/Warpline.git warpline
+cd warpline
 npm ci
 npm run build
 npm link
-stacktether --help
+warpline --help
 ```
 
 ## Getting started
 
-Create a file named `stacktether.yml` at your project's root. Here is a typical backend and frontend setup using npm scripts that already exist in the project.
+Create a file named `warpline.yml` at your project's root. Here is a typical backend and frontend setup using npm scripts that already exist in the project.
 
 ```yaml
 name: myapp
@@ -57,17 +57,17 @@ processes:
     ready: { port: 5173 }
 ```
 
-The API starts first. Stacktether waits for its health endpoint before launching the frontend. If the API fails to start, the frontend is skipped.
+The API starts first. Warpline waits for its health endpoint before launching the frontend. If the API fails to start, the frontend is skipped.
 
 ```sh
-stacktether up --dry-run
-stacktether up --detach
-stacktether status
-stacktether logs --only api -f
-stacktether down
+warpline up --dry-run
+warpline up --detach
+warpline status
+warpline logs --only api -f
+warpline down
 ```
 
-For a new project, `stacktether init` can discover common framework scripts and propose a configuration. Review the generated commands and ports before starting it. Once a project is registered, `stacktether up myapp` works from other directories.
+For a new project, `warpline init` can discover common framework scripts and propose a configuration. Review the generated commands and ports before starting it. Once a project is registered, `warpline up myapp` works from other directories.
 
 ### One-off tasks and optional services
 
@@ -92,7 +92,7 @@ processes:
     needs: [db]
 ```
 
-`stacktether up --only api` includes both its database and migration prerequisites. `stacktether up --optional` includes the worker.
+`warpline up --only api` includes both its database and migration prerequisites. `warpline up --optional` includes the worker.
 
 ## Commands
 
@@ -110,17 +110,17 @@ processes:
 | `init`, `link`, `list`, `remove`, `rename` | Manage project recipes and registration |
 | `cd`, `note`, `prune`, `shell-init` | Navigation, notes and housekeeping |
 
-Use `stacktether <command> --help` for all supported options.
+Use `warpline <command> --help` for all supported options.
 
 ## Configuration
 
 Each process can define its command, working directory, dependencies, ports, environment overrides, restart policy and shutdown timeout. Readiness supports TCP ports, HTTP, log patterns, file existence, or a fixed settle delay. Tasks become ready when they exit with code zero.
 
-Environment files load in order. Project variables, process variables and command-line overrides take precedence over earlier layers. Use `env.require` to reject missing required variables, and keep secret values in environment files. Stacktether stores the recipe and runtime metadata locally under `~/.stacktether`.
+Environment files load in order. Project variables, process variables and command-line overrides take precedence over earlier layers. Use `env.require` to reject missing required variables, and keep secret values in environment files. Warpline stores the recipe and runtime metadata locally under `~/.warpline`.
 
-A project owner record prevents competing launches from running duplicate migrations. Saved process identities are checked against the OS. Shutdown uses process handles on Windows, pidfds on Linux and audit tokens on macOS to target the original process. Windows workers use a private Job Object. Linux workers act as child subreapers, keeping orphaned descendants in the worker’s process tree even if they detach or remove the launch identifier. macOS workers retain verified descendant identities during execution and combine them with inherited launch identifiers during repeated cleanup scans. macOS programs that deliberately remove the identifier and detach before discovery, and processes launched through an independent system service manager, require separate containment. macOS uses microsecond creation timestamps from libproc. Windows termination is forced by the native process API.
+A project owner record prevents competing launches from running duplicate migrations. Normal shutdown asks the owning supervisor to stop the stack before terminating individual workers, avoiding restart races. Saved process identities are checked against the OS. Shutdown uses process handles on Windows, pidfds on Linux and audit tokens on macOS to target the original process. Windows workers use a private Job Object. Linux workers act as child subreapers, keeping orphaned descendants in the worker’s process tree even if they detach or remove the launch identifier. macOS workers retain verified descendant identities during execution and combine them with inherited launch identifiers during repeated cleanup scans. macOS programs that deliberately remove the identifier and detach before discovery, and processes launched through an independent system service manager, require separate containment. macOS uses microsecond creation timestamps from libproc. Windows termination is forced by the native process API.
 
-If you used the Warpline development builds, stop those sessions before upgrading. Stacktether uses its own state folder and accepts existing warpline.yml recipes; rename them to stacktether.yml for new work.
+If you used the Stacktether development builds, stop those sessions before upgrading. Warpline accepts existing stacktether.yml recipes; rename them to warpline.yml for new work.
 
 ## Evaluation
 

@@ -1,5 +1,5 @@
 import { flagBool, flagList, flagString, parseArgs, renderFlagHelp, type FlagSpecs } from '../core/args.js';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { glyph, out, theme } from '../core/ui.js';
 import { tildify } from '../core/paths.js';
 import { parseEnvOverrides, resolveEnv } from '../env/resolve.js';
@@ -14,7 +14,7 @@ export const execFlags: FlagSpecs = {
 
 export function execHelp(): string {
   return [
-    `${theme.bold('stacktether exec')} ${theme.dim('[name] -- <command>')}`,
+    `${theme.bold('warpline exec')} ${theme.dim('[name] -- <command>')}`,
     '',
     'Runs a one-off command with the project\'s working directory and fully',
     'resolved environment. Useful for the things that are not long-running',
@@ -24,35 +24,35 @@ export function execHelp(): string {
     ...renderFlagHelp(execFlags),
     '',
     theme.dim('Examples:'),
-    `  ${theme.code('stacktether exec -- npx prisma migrate dev')}`,
-    `  ${theme.code('stacktether exec myapp -- npm run seed')}`,
-    `  ${theme.code('stacktether exec --in api -- npm test')}`,
+    `  ${theme.code('warpline exec -- npx prisma migrate dev')}`,
+    `  ${theme.code('warpline exec myapp -- npm run seed')}`,
+    `  ${theme.code('warpline exec --in api -- npm test')}`,
     '',
     'Arguments after `--` keep their boundaries, so a value containing spaces stays',
     'one argument. To use shell operators, pass the whole command as one argument:',
     '',
-    `  ${theme.code('stacktether exec -- "npm run build && npm run start"')}`,
+    `  ${theme.code('warpline exec -- "npm run build && npm run start"')}`,
   ].join('\n');
 }
 
 export async function runExec(argv: string[]): Promise<number> {
   const parsed = parseArgs(argv, execFlags);
 
-  // The shell that invoked stacktether has already stripped quotes, so these arrive
+  // The shell that invoked warpline has already stripped quotes, so these arrive
   // as separate argv entries. Joining them raw loses the boundaries -- and with
   // them any argument containing a space:
-  // `stacktether exec -- npm run "my script"` became `npm run my script`.
+  // `warpline exec -- npm run "my script"` became `npm run my script`.
   //
   // A single entry is passed through untouched, so wrapping a whole command in
   // quotes remains the way to use shell operators on purpose:
-  // `stacktether exec -- "npm run a && npm run b"`.
+  // `warpline exec -- "npm run a && npm run b"`.
   const passthrough = parsed.passthrough;
   const command =
     passthrough.length === 1 ? (passthrough[0] ?? '').trim() : buildShellCommand(passthrough);
 
   if (command.length === 0) {
-    throw new StacktetherError('No command given', {
-      hint: 'Put the command after `--`, for example: stacktether exec -- npm run seed',
+    throw new WarplineError('No command given', {
+      hint: 'Put the command after `--`, for example: warpline exec -- npm run seed',
     });
   }
 
@@ -64,7 +64,7 @@ export async function runExec(argv: string[]): Promise<number> {
   if (inProcess) {
     const target = config.processes.find((proc) => proc.id === inProcess);
     if (!target) {
-      throw new StacktetherError(`No process named "${inProcess}" in this project`, {
+      throw new WarplineError(`No process named "${inProcess}" in this project`, {
         hint: `Available: ${config.processes.map((proc) => proc.id).join(', ')}`,
       });
     }
@@ -109,13 +109,13 @@ export const envFlags: FlagSpecs = {
 
 export function envHelp(): string {
   return [
-    `${theme.bold('stacktether env')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('warpline env')} ${theme.dim('[name] [options]')}`,
     '',
     'Shows the environment a process would actually receive, and which layer each',
     'value came from. Values that look like secrets are redacted unless you pass',
     '--reveal.',
     '',
-    'Only variables Stacktether contributes are listed - the inherited shell environment',
+    'Only variables Warpline contributes are listed - the inherited shell environment',
     'is not dumped, since that is rarely what you are debugging.',
     '',
     theme.dim('Options:'),
@@ -131,14 +131,14 @@ export async function runEnv(argv: string[]): Promise<number> {
   const processId = flagString(parsed, 'process');
   const proc = processId ? config.processes.find((candidate) => candidate.id === processId) : undefined;
   if (processId && !proc) {
-    throw new StacktetherError(`No process named "${processId}" in this project`, {
+    throw new WarplineError(`No process named "${processId}" in this project`, {
       hint: `Available: ${config.processes.map((candidate) => candidate.id).join(', ')}`,
     });
   }
 
   const resolved = resolveEnv(config, proc, { overrides: parseEnvOverrides(flagList(parsed, 'env')) });
 
-  // The inherited shell environment is noise here; what matters is what Stacktether
+  // The inherited shell environment is noise here; what matters is what Warpline
   // added or changed on top of it.
   const contributed = Object.entries(resolved.origins)
     .filter(([, info]) => info.origin !== 'shell' && info.origin !== 'shell (allowlisted)')
@@ -172,8 +172,8 @@ export async function runEnv(argv: string[]): Promise<number> {
     // placeholders would produce output that looks usable but silently sets
     // every secret to a mask string, so it is refused outright.
     if (!reveal) {
-      throw new StacktetherError(`--format ${format} would write real values, so it requires --reveal`, {
-        hint: `Run \`stacktether env ${project.name} --format ${format} --reveal\` if that is what you want. Be careful where the output goes.`,
+      throw new WarplineError(`--format ${format} would write real values, so it requires --reveal`, {
+        hint: `Run \`warpline env ${project.name} --format ${format} --reveal\` if that is what you want. Be careful where the output goes.`,
       });
     }
     for (const key of contributed) {
@@ -188,7 +188,7 @@ export async function runEnv(argv: string[]): Promise<number> {
   const showOrigins = flagBool(parsed, 'origins');
 
   if (contributed.length === 0) {
-    out.note('Stacktether does not add any variables for this project.');
+    out.note('Warpline does not add any variables for this project.');
     return 0;
   }
 

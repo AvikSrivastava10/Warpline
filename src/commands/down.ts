@@ -1,3 +1,4 @@
+import { requestShutdown } from '../state/shutdown.js';
 import { flagBool, flagList, parseArgs, renderFlagHelp, type FlagSpecs } from '../core/args.js';
 import { glyph, out, theme } from '../core/ui.js';
 import { matchesProcess } from '../proc/identity.js';
@@ -8,14 +9,14 @@ import { resolveProjectLoosely } from './context.js';
 
 export const downFlags: FlagSpecs = {
   only: { type: 'list', alias: 'o', describe: 'Stop only these processes' },
-  all: { type: 'boolean', alias: 'a', describe: 'Stop every running stacktether project' },
+  all: { type: 'boolean', alias: 'a', describe: 'Stop every running warpline project' },
   force: { type: 'boolean', alias: 'f', describe: 'Skip the grace period and kill immediately' },
-  orphans: { type: 'boolean', describe: 'Find and stop supervisors stacktether has lost track of' },
+  orphans: { type: 'boolean', describe: 'Find and stop supervisors warpline has lost track of' },
 };
 
 export function downHelp(): string {
   return [
-    `${theme.bold('stacktether down')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('warpline down')} ${theme.dim('[name] [options]')}`,
     '',
     'Stops a running project. Processes are stopped in reverse dependency order,',
     'so nothing is left talking to a service that has already gone away.',
@@ -27,7 +28,7 @@ export function downHelp(): string {
 
 /**
  * Stops recorded processes. Works from the state file alone, so a project whose
- * `stacktether.yml` was deleted or broken since it started can still be shut down.
+ * `warpline.yml` was deleted or broken since it started can still be shut down.
  */
 async function stopProject(
   name: string,
@@ -43,6 +44,18 @@ async function stopProject(
   const candidates = info.live.filter(
     (proc) => (wanted.size === 0 || wanted.has(proc.id)),
   );
+
+  if (!options.force && wanted.size === 0 && info.supervisorAlive) {
+    if (await requestShutdown(info.state)) {
+      const remaining = inspectRuntime(name);
+      if (!remaining || (remaining.live.length === 0 && !Object.values(remaining.state.processes).some(proc => proc.message === 'process did not exit during shutdown'))) {
+        clearRuntime(name);
+        return { stopped: candidates.length, forced: 0 };
+      }
+    }
+    // If the owner could not finish, use the latest state rather than old PIDs.
+    throw new Error('Supervisor did not finish shutdown; inspect status and retry with --force');
+  }
 
   if (candidates.length === 0) {
     out.note(`${theme.bold(name)} has nothing running`);
@@ -63,12 +76,13 @@ async function stopProject(
 
   for (const proc of order) {
     const result = await terminateTree(proc.pid, { graceMs: options.force ? 0 : 8000, identity: proc.identity, token: proc.token });
+    if (!result.exited) throw new Error('Could not stop ' + proc.id + '; retry after inspecting status');
     const entry = info.state.processes[proc.id];
     if (entry) {
       entry.status = 'stopped';
       entry.pid = undefined;
       entry.identity = undefined;
-      entry.message = result.forced ? 'force killed' : 'stopped by stacktether down';
+      entry.message = result.forced ? 'force killed' : 'stopped by warpline down';
     }
     if (result.exited) stopped += 1;
     if (result.forced) forced += 1;
@@ -114,7 +128,7 @@ async function stopOrphans(force: boolean): Promise<number> {
 
   if (orphans.length === 0) {
     out.success(`${supervisors.length} supervisor${supervisors.length === 1 ? '' : 's'} running, all accounted for`);
-    out.note(`Use ${theme.code('stacktether down --all')} to stop them.`);
+    out.note(`Use ${theme.code('warpline down --all')} to stop them.`);
     return 0;
   }
 
@@ -183,7 +197,7 @@ export const restartFlags: FlagSpecs = {
 
 export function restartHelp(): string {
   return [
-    `${theme.bold('stacktether restart')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('warpline restart')} ${theme.dim('[name] [options]')}`,
     '',
     'Stops the project if it is running, then starts it again.',
     '',

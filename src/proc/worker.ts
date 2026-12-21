@@ -19,7 +19,7 @@ const trackingTimer = tracker ? setInterval(() => {
 trackingTimer?.unref();
 let stopping = false;
 let commandExited = false;
-const token = process.env.STACKTETHER_TREE_TOKEN;
+const token = process.env.WARPLINE_TREE_TOKEN;
 async function cleanup(code: number) {
   if (stopping) return;
   stopping = true;
@@ -36,6 +36,7 @@ async function cleanup(code: number) {
   if (commandExited) reapAdoptedChildren();
   if (process.connected) process.disconnect();
 }
+process.on('disconnect', () => { void cleanup(1); });
 if (process.platform !== 'win32') {
   process.on('SIGTERM', () => { void cleanup(1); });
   process.on('SIGINT', () => { void cleanup(1); });

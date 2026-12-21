@@ -1,4 +1,4 @@
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import type { ProcessConfig } from '../config/types.js';
 
 /**
@@ -44,7 +44,7 @@ export function findDependencyCycle(processes: ProcessConfig[]): string[] | unde
 export function assertAcyclic(processes: ProcessConfig[]): void {
   const cycle = findDependencyCycle(processes);
   if (cycle) {
-    throw new StacktetherError(`Circular dependency: ${cycle.join(' -> ')}`, {
+    throw new WarplineError(`Circular dependency: ${cycle.join(' -> ')}`, {
       hint: 'Remove one of the `needs` entries in that chain.',
     });
   }
@@ -52,7 +52,7 @@ export function assertAcyclic(processes: ProcessConfig[]): void {
 
 /**
  * Expands a selection to include every dependency it needs, transitively.
- * `stacktether up --only web` has to bring the database with it or the selection is
+ * `warpline up --only web` has to bring the database with it or the selection is
  * a trap rather than a shortcut.
  */
 export function withDependencies(processes: ProcessConfig[], selectedIds: Iterable<string>): Set<string> {
@@ -74,7 +74,7 @@ export function withDependencies(processes: ProcessConfig[], selectedIds: Iterab
 /**
  * Groups processes into start waves. The supervisor does not need this to run
  * (it awaits dependencies individually for maximum parallelism), but it makes
- * the planned start order printable, which matters for `stacktether up --dry-run`.
+ * the planned start order printable, which matters for `warpline up --dry-run`.
  */
 export function startWaves(processes: ProcessConfig[]): ProcessConfig[][] {
   assertAcyclic(processes);
@@ -127,7 +127,7 @@ export function selectProcesses(all: ProcessConfig[], options: SelectionOptions)
 
   const unknown = [...options.only, ...options.except].filter((id) => !byId.has(id));
   if (unknown.length > 0) {
-    throw new StacktetherError(`Unknown process name(s): ${unknown.join(', ')}`, {
+    throw new WarplineError(`Unknown process name(s): ${unknown.join(', ')}`, {
       hint: `Available: ${all.map((proc) => proc.id).join(', ')}`,
     });
   }
@@ -147,7 +147,7 @@ export function selectProcesses(all: ProcessConfig[], options: SelectionOptions)
   const result = all.filter((proc) => selected.has(proc.id));
 
   if (result.length === 0) {
-    throw new StacktetherError('No processes left to start after applying --only/--except', {
+    throw new WarplineError('No processes left to start after applying --only/--except', {
       hint: `Available: ${all.map((proc) => proc.id).join(', ')}`,
     });
   }
@@ -161,7 +161,7 @@ export function selectProcesses(all: ProcessConfig[], options: SelectionOptions)
       if (selected.has(need)) continue;
 
       const removedByExcept = options.except.includes(need);
-      throw new StacktetherError(`"${proc.id}" needs "${need}", which is not part of this run`, {
+      throw new WarplineError(`"${proc.id}" needs "${need}", which is not part of this run`, {
         hint: removedByExcept
           ? `Drop "${need}" from --except, or add it to --only.`
           : `"${need}" is marked optional, so a plain start skips it. Add --only ${need}, or remove \`optional: true\` from it.`,

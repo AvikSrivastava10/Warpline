@@ -12,7 +12,7 @@ import { detectNodeVersionPin, readPackageJson, scanEnvFiles } from '../detect/p
 import { getProject } from '../state/registry.js';
 import { inspectRuntime } from '../state/runtime.js';
 import { resolveProject } from './context.js';
-import type { StacktetherConfig } from '../config/types.js';
+import type { WarplineConfig } from '../config/types.js';
 
 export const doctorFlags: FlagSpecs = {
   ports: { type: 'boolean', default: true, describe: 'Check whether declared ports are already in use (--no-ports to skip)' },
@@ -21,7 +21,7 @@ export const doctorFlags: FlagSpecs = {
 
 export function doctorHelp(): string {
   return [
-    `${theme.bold('stacktether doctor')} ${theme.dim('[name] [options]')}`,
+    `${theme.bold('warpline doctor')} ${theme.dim('[name] [options]')}`,
     '',
     'Checks everything that commonly breaks a project start: missing directories,',
     'scripts that no longer exist, absent env files and empty required variables,',
@@ -98,7 +98,7 @@ function parseCommandHead(command: string): { binary: string; script: string | u
   return { binary, script };
 }
 
-function checkProcesses(config: StacktetherConfig, report: Report, env: Record<string, string>): void {
+function checkProcesses(config: WarplineConfig, report: Report, env: Record<string, string>): void {
   for (const proc of config.processes) {
     const where = `processes.${proc.id}`;
 
@@ -150,7 +150,7 @@ function checkProcesses(config: StacktetherConfig, report: Report, env: Record<s
   }
 }
 
-function checkEnv(config: StacktetherConfig, report: Report): void {
+function checkEnv(config: WarplineConfig, report: Report): void {
   const resolved = resolveEnv(config, undefined);
   const scan = scanEnvFiles(config.root);
 
@@ -201,7 +201,7 @@ function checkEnv(config: StacktetherConfig, report: Report): void {
   }
 }
 
-function checkDependencies(config: StacktetherConfig, report: Report): void {
+function checkDependencies(config: WarplineConfig, report: Report): void {
   const lockfiles = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb', 'bun.lock'];
   const roots = new Set([config.root, ...config.processes.map((proc) => proc.cwd)]);
 
@@ -247,7 +247,7 @@ function checkDependencies(config: StacktetherConfig, report: Report): void {
   }
 }
 
-function checkNodeVersion(config: StacktetherConfig, report: Report): void {
+function checkNodeVersion(config: WarplineConfig, report: Report): void {
   const pin = detectNodeVersionPin(config.root);
   if (!pin) return;
 
@@ -266,7 +266,7 @@ function checkNodeVersion(config: StacktetherConfig, report: Report): void {
   }
 }
 
-async function checkPorts(config: StacktetherConfig, report: Report, projectName: string): Promise<void> {
+async function checkPorts(config: WarplineConfig, report: Report, projectName: string): Promise<void> {
   const declared = config.processes
     .filter((proc) => proc.ports.length > 0)
     .map((proc) => ({ processId: proc.id, ports: proc.ports }));
@@ -295,18 +295,18 @@ async function checkPorts(config: StacktetherConfig, report: Report, projectName
     report.fail(
       `port ${conflict.port}`,
       `needed by ${conflict.processId}, currently held by ${owner}`,
-      'Stop it, or start with `stacktether up --kill-port`.',
+      'Stop it, or start with `warpline up --kill-port`.',
     );
   }
 }
 
-function checkRegistration(config: StacktetherConfig, projectName: string, report: Report): void {
+function checkRegistration(config: WarplineConfig, projectName: string, report: Report): void {
   const entry = getProject(projectName);
   if (!entry) {
     report.warn(
       'index',
       `"${projectName}" is not in the global index`,
-      'Run `stacktether link` here so you can start it by name from anywhere.',
+      'Run `warpline link` here so you can start it by name from anywhere.',
     );
     return;
   }
@@ -314,7 +314,7 @@ function checkRegistration(config: StacktetherConfig, projectName: string, repor
     report.fail(
       'index',
       `"${projectName}" points at ${tildify(entry.root)} but the config is at ${tildify(config.root)}`,
-      `Repair it with \`stacktether link ${projectName} --force\`.`,
+      `Repair it with \`warpline link ${projectName} --force\`.`,
     );
     return;
   }
@@ -359,7 +359,7 @@ export async function runDoctor(argv: string[]): Promise<number> {
 
   out.blank();
   if (fails === 0 && warns === 0) {
-    out.write(`${theme.ok(glyph.ok)} everything looks good - ${theme.code(`stacktether up ${project.name}`)}`);
+    out.write(`${theme.ok(glyph.ok)} everything looks good - ${theme.code(`warpline up ${project.name}`)}`);
     return 0;
   }
 

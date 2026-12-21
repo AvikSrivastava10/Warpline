@@ -1,16 +1,16 @@
 import path from 'node:path';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { theme, out, glyph } from '../core/ui.js';
 import { tildify } from '../core/paths.js';
 import { isInteractive, promptSelect } from '../core/prompt.js';
 import { loadConfigFile, loadConfigFrom, findConfigFile, configExistsIn } from '../config/load.js';
-import type { StacktetherConfig } from '../config/types.js';
+import type { WarplineConfig } from '../config/types.js';
 import { findProjectsByRoot, listProjects, resolveProjectName, type RegistryEntry } from '../state/registry.js';
 
 export interface ResolvedProject {
-  /** The name Stacktether uses for state, logs, and the registry. */
+  /** The name Warpline uses for state, logs, and the registry. */
   name: string;
-  config: StacktetherConfig;
+  config: WarplineConfig;
   /** Present when the project came from the global index. */
   entry: RegistryEntry | undefined;
   /** True when the name was reached through fuzzy matching. */
@@ -21,8 +21,8 @@ export interface ResolvedProject {
  * Resolves the project a command should act on.
  *
  * Two entry points converge here: an explicit name looked up in the global
- * index, or the current directory walked upward for a `stacktether.yml`. The
- * directory path exists so a teammate who cloned the repo can run `stacktether up`
+ * index, or the current directory walked upward for a `warpline.yml`. The
+ * directory path exists so a teammate who cloned the repo can run `warpline up`
  * immediately, before ever registering a name.
  */
 export async function resolveProject(nameArg: string | undefined, cwd = process.cwd()): Promise<ResolvedProject> {
@@ -61,7 +61,7 @@ export async function resolveProject(nameArg: string | undefined, cwd = process.
       return buildFromEntry(picked, true);
     }
 
-    throw new StacktetherError(`No saved project named "${query}"`, {
+    throw new WarplineError(`No saved project named "${query}"`, {
       hint: `Did you mean: ${resolution.matches
         .slice(0, 5)
         .map((match) => match.name)
@@ -70,19 +70,19 @@ export async function resolveProject(nameArg: string | undefined, cwd = process.
   }
 
   const known = listProjects();
-  throw new StacktetherError(`No saved project named "${query}"`, {
+  throw new WarplineError(`No saved project named "${query}"`, {
     hint:
       known.length > 0
         ? `Saved projects: ${known.map((entry) => entry.name).join(', ')}`
-        : 'Run `stacktether init` in a project directory to create your first one.',
+        : 'Run `warpline init` in a project directory to create your first one.',
   });
 }
 
 function buildFromEntry(entry: RegistryEntry, matchedFuzzily: boolean): ResolvedProject {
   const configFile = configExistsIn(entry.root);
   if (!configFile) {
-    throw new StacktetherError(`"${entry.name}" points at ${tildify(entry.root)}, but there is no stacktether.yml there`, {
-      hint: `The project may have moved. Re-register it with \`stacktether link ${entry.name}\` from its new location, or drop it with \`stacktether remove ${entry.name}\`.`,
+    throw new WarplineError(`"${entry.name}" points at ${tildify(entry.root)}, but there is no warpline.yml there`, {
+      hint: `The project may have moved. Re-register it with \`warpline link ${entry.name}\` from its new location, or drop it with \`warpline remove ${entry.name}\`.`,
     });
   }
 
@@ -92,7 +92,7 @@ function buildFromEntry(entry: RegistryEntry, matchedFuzzily: boolean): Resolved
   }
 
   // Identity comes from the config, not the index entry. Index names are
-  // aliases, so `stacktether up myalias` and `stacktether up` from inside the folder must
+  // aliases, so `warpline up myalias` and `warpline up` from inside the folder must
   // resolve to the same state, logs, and running processes.
   return { name: config.name, config, entry, matchedFuzzily };
 }
@@ -118,11 +118,11 @@ function resolveFromDirectory(cwd: string): ResolvedProject {
 export async function resolveProjectLoosely(
   nameArg: string | undefined,
   cwd = process.cwd(),
-): Promise<{ name: string; root: string | undefined; config: StacktetherConfig | undefined }> {
+): Promise<{ name: string; root: string | undefined; config: WarplineConfig | undefined }> {
   if (nameArg === undefined || nameArg.trim().length === 0) {
     const configFile = findConfigFile(cwd);
     if (!configFile) {
-      throw new StacktetherError(`No stacktether.yml found in ${tildify(path.resolve(cwd))} or any parent directory`, {
+      throw new WarplineError(`No warpline.yml found in ${tildify(path.resolve(cwd))} or any parent directory`, {
         hint: 'Pass a project name, or run this from inside a project.',
       });
     }
@@ -136,7 +136,7 @@ export async function resolveProjectLoosely(
 
   if (!entry) {
     const known = listProjects();
-    throw new StacktetherError(`No saved project named "${query}"`, {
+    throw new WarplineError(`No saved project named "${query}"`, {
       hint:
         resolution.matches.length > 0
           ? `Did you mean: ${resolution.matches.slice(0, 5).map((m) => m.name).join(', ')}?`
@@ -147,7 +147,7 @@ export async function resolveProjectLoosely(
   }
 
   const configFile = configExistsIn(entry.root);
-  let config: StacktetherConfig | undefined;
+  let config: WarplineConfig | undefined;
   if (configFile) {
     try {
       config = loadConfigFile(configFile);

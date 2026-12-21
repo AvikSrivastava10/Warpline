@@ -3,7 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { sleep } from '../core/fsx.js';
 import { theme, glyph, formatDuration } from '../core/ui.js';
 import { resolveEnv, getEnvVar, setEnvVar } from '../env/resolve.js';
-import type { ProcessConfig, StacktetherConfig } from '../config/types.js';
+import type { ProcessConfig, WarplineConfig } from '../config/types.js';
 import {
   createRuntime,
   writeRuntime,
@@ -52,12 +52,12 @@ interface Managed {
   child: ChildProcess | undefined;
   waiter: ReadinessWaiter | undefined;
   attempt: number;
-  /** Set while Stacktether is deliberately stopping this process. */
+  /** Set while Warpline is deliberately stopping this process. */
   stopping: boolean;
 }
 
 export interface SupervisorOptions {
-  config: StacktetherConfig;
+  config: WarplineConfig;
   projectName: string;
   processes: ProcessConfig[];
   mode: 'foreground' | 'detached';
@@ -93,6 +93,7 @@ export class Supervisor {
   private readonly options: SupervisorOptions;
   private readonly abort = new AbortController();
   private shuttingDown = false;
+  private shutdownPromise: Promise<void> | undefined;
   private persistScheduled = false;
 
   constructor(options: SupervisorOptions) {
@@ -109,7 +110,7 @@ export class Supervisor {
       const resolved = resolveEnv(options.config, proc, { overrides: options.envOverrides ?? {} });
 
       // Frameworks overwhelmingly read PORT. Injecting only the explicitly
-      // declared port keeps this predictable: a port that Stacktether merely probes
+      // declared port keeps this predictable: a port that Warpline merely probes
       // never silently rewrites the process environment.
       if (proc.declaredPort !== undefined && getEnvVar(resolved.values, 'PORT') === undefined) {
         setEnvVar(resolved.values, 'PORT', String(proc.declaredPort));
@@ -422,7 +423,7 @@ export class Supervisor {
       if (commandExited) await workerClosed.promise;
 
       if (this.shuttingDown || managed.stopping) {
-        this.setStatus(config.id, 'stopped', 'stopped by stacktether');
+        this.setStatus(config.id, 'stopped', 'stopped by warpline');
         return 'done';
       }
 
@@ -523,8 +524,12 @@ export class Supervisor {
    * Stops everything in reverse dependency order, so a service is never left
    * talking to a database that has already gone away.
    */
-  async stopAll(reason: string): Promise<void> {
-    if (this.shuttingDown) return;
+  stopAll(reason: string): Promise<void> {
+    if (!this.shutdownPromise) this.shutdownPromise = this.performShutdown(reason);
+    return this.shutdownPromise;
+  }
+
+  private async performShutdown(reason: string): Promise<void> {
     this.shuttingDown = true;
     this.abort.abort();
 
@@ -551,6 +556,10 @@ export class Supervisor {
 
       managed.stopping = true;
       const result = await terminateTree(pid, { graceMs: config.stopTimeoutMs, identity: managed.runtime.identity, token: managed.runtime.token });
+      if (!result.exited) {
+        this.setStatus(config.id, 'failed', 'process did not exit during shutdown');
+        continue;
+      }
       this.setStatus(config.id, 'stopped', result.forced ? 'force killed after grace period' : 'stopped');
       this.log(
         result.forced

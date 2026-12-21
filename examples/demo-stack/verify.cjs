@@ -1,16 +1,16 @@
 const assert = require('node:assert/strict');
 const { execFile, spawnSync } = require('node:child_process');
 const { promisify } = require('node:util');
-const { mkdtempSync, renameSync, rmSync } = require('node:fs');
+const { mkdtempSync, renameSync, rmSync, readFileSync, readdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const { setTimeout: delay } = require('node:timers/promises');
 
-const state = mkdtempSync(path.join(tmpdir(), 'stacktether-demo-'));
+const state = mkdtempSync(path.join(tmpdir(), 'warpline-demo-'));
 const bin = path.join(__dirname, '../../dist/bin.js');
 const ports = [18431, 18432, 18433];
-const env = { ...process.env, STACKTETHER_HOME: state, NO_COLOR: '1', STACKTETHER_ASCII: '1' };
+const env = { ...process.env, WARPLINE_HOME: state, NO_COLOR: '1', WARPLINE_ASCII: '1' };
 let attemptedStart = false;
 
 async function launch() {
@@ -86,7 +86,7 @@ async function main() {
   }
   const response = await fetch('http://127.0.0.1:18433/', { signal: AbortSignal.timeout(3000) });
   assert.equal(response.status, 200);
-  assert.equal(await response.text(), 'web: hello from Stacktether');
+  assert.equal(await response.text(), 'web: hello from Warpline');
   assert.equal((run(['logs', '--only', 'migrate']).match(/MIGRATION_DONE/g) || []).length, 1);
   const { discoverSupervisors } = await import('../../dist/proc/discover.js');
   assert.equal((await discoverSupervisors()).filter(entry => entry.projectName === snapshot.name).length, 1);
@@ -152,7 +152,14 @@ async function main() {
         process.exitCode = 1;
       }
     }
-    if (failed) console.error('Demo state retained at ' + state);
+    if (failed) {
+      console.error('Demo state retained at ' + state);
+      try {
+        for (const file of readdirSync(path.join(state, 'run'))) {
+          if (file.endsWith('.log')) console.error(file, readFileSync(path.join(state,'run',file),'utf8').slice(-10000));
+        }
+      } catch {}
+    }
     else rmSync(state, { recursive: true, force: true });
   }
 })();

@@ -32,7 +32,7 @@ export interface ProcessRuntime {
   restarts: number;
   ports: number[];
   logFile: string;
-  /** Populated when a process fails, for `stacktether status` to explain why. */
+  /** Populated when a process fails, for `warpline status` to explain why. */
   message: string | undefined;
 }
 
@@ -43,7 +43,7 @@ export interface ProjectRuntime {
   configFile: string;
   mode: 'foreground' | 'detached';
   startedAt: number;
-  /** PID of the stacktether process supervising these children. */
+  /** PID of the warpline process supervising these children. */
   supervisorPid: number;
   supervisorIdentity?: string | undefined;
   processes: Record<string, ProcessRuntime>;
@@ -143,7 +143,7 @@ export function reconcileRuntime(name: string): LiveRuntime | undefined {
     entry.status = 'stopped';
     entry.pid = undefined;
     entry.identity = undefined;
-    entry.message = entry.message ?? 'process is gone (machine restarted, or it was killed outside stacktether)';
+    entry.message = entry.message ?? 'process is gone (machine restarted, or it was killed outside warpline)';
   }
   writeRuntime(info.state);
 

@@ -10,19 +10,19 @@ export const cdFlags: FlagSpecs = {
 
 export function cdHelp(): string {
   return [
-    `${theme.bold('stacktether cd')} ${theme.dim('<name>')}`,
+    `${theme.bold('warpline cd')} ${theme.dim('<name>')}`,
     '',
     'Prints a project\'s root directory on stdout.',
     '',
     'A child process cannot change its parent shell\'s working directory, so this',
     'command is designed to be wrapped by a shell function. Install it once with:',
     '',
-    `  ${theme.code('stacktether shell-init')}`,
+    `  ${theme.code('warpline shell-init')}`,
     '',
-    'After that, `stacktether cd myproject` changes directory for real. Without the',
+    'After that, `warpline cd myproject` changes directory for real. Without the',
     'integration you can still use it directly:',
     '',
-    `  ${theme.code('cd "$(stacktether cd myproject)"')}`,
+    `  ${theme.code('cd "$(warpline cd myproject)"')}`,
     '',
     theme.dim('Options:'),
     ...renderFlagHelp(cdFlags),
@@ -45,10 +45,10 @@ export async function runCd(argv: string[]): Promise<number> {
   out.write(project.root);
   await touchProject(project.name);
 
-  // STACKTETHER_SHELL_INTEGRATION is exported by the generated shell function, so its
+  // WARPLINE_SHELL_INTEGRATION is exported by the generated shell function, so its
   // absence is a reliable signal that the user is calling this raw.
-  if (!flagBool(parsed, 'quiet') && !process.env.STACKTETHER_SHELL_INTEGRATION && process.stderr.isTTY) {
-    out.note(`(this only prints the path; run \`stacktether shell-init\` to make \`stacktether cd\` actually change directory)`);
+  if (!flagBool(parsed, 'quiet') && !process.env.WARPLINE_SHELL_INTEGRATION && process.stderr.isTTY) {
+    out.note(`(this only prints the path; run \`warpline shell-init\` to make \`warpline cd\` actually change directory)`);
     out.note(tildify(project.root));
   }
 

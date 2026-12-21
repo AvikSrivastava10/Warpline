@@ -1,5 +1,6 @@
+import { watchShutdown } from '../state/shutdown.js';
 import { parseArgs, flagBool, flagString, flagList, type FlagSpecs } from '../core/args.js';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { loadConfigFile } from '../config/load.js';
 import { parseEnvOverrides } from '../env/resolve.js';
 import { ProcessLogger } from '../proc/logger.js';
@@ -9,7 +10,7 @@ import { claimProject } from '../state/ownership.js';
 
 /**
  * Internal entry point for detached mode. Not part of the public CLI surface:
- * `stacktether up --detach` spawns this, and it becomes the long-lived owner of the
+ * `warpline up --detach` spawns this, and it becomes the long-lived owner of the
  * process tree so the launching terminal can go away.
  */
 export const superviseFlags: FlagSpecs = {
@@ -27,7 +28,7 @@ export async function runSupervise(argv: string[]): Promise<number> {
   const name = flagString(parsed, 'name');
   const configFile = flagString(parsed, 'config');
   if (!name || !configFile) {
-    throw new StacktetherError('__supervise requires --name and --config');
+    throw new WarplineError('__supervise requires --name and --config');
   }
 
   const config = loadConfigFile(configFile);
@@ -36,7 +37,7 @@ export async function runSupervise(argv: string[]): Promise<number> {
     requested.size > 0 ? config.processes.filter((proc) => requested.has(proc.id)) : config.processes;
 
   if (processes.length === 0) {
-    throw new StacktetherError('No matching processes to supervise');
+    throw new WarplineError('No matching processes to supervise');
   }
 
   const release = await claimProject(name);
@@ -77,12 +78,13 @@ async function superviseProject(
   const shutdown = (reason: string) => () => {
     if (stopping) return;
     stopping = true;
-    void supervisor.stopAll(reason).then(async () => {
-      await logger.close();
-      process.exit(0);
+    void supervisor.stopAll(reason).catch(error => {
+      console.error(error);
+      process.exitCode = 1;
     });
   };
 
+  const unwatch = watchShutdown(supervisor.runtime, shutdown('shutdown requested'));
   process.on('SIGTERM', shutdown('SIGTERM received'));
   process.on('SIGINT', shutdown('SIGINT received'));
   if (process.platform === 'win32') process.on('SIGBREAK', shutdown('SIGBREAK received'));
@@ -91,17 +93,17 @@ async function superviseProject(
 
   if (!outcome.ok && !flagBool(parsed, 'keep-going')) {
     await supervisor.stopAll('startup failed');
+    unwatch();
     await logger.close();
-    // State is intentionally left in place so `stacktether status` can explain the
+    // State is intentionally left in place so `warpline status` can explain the
     // failure after the fact.
     return 1;
   }
 
   await supervisor.waitForCompletion();
 
-  if (!supervisor.isShuttingDown) {
-    await supervisor.stopAll('all processes exited');
-  }
+  await supervisor.stopAll('all processes exited');
+  unwatch();
   await logger.close();
 
   const anyFailed = supervisor.summary().some((entry) => entry.status === 'failed');

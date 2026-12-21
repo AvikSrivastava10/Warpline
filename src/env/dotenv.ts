@@ -1,8 +1,8 @@
 /**
  * Minimal dotenv parser. Written by hand rather than pulled in as a dependency
- * because the format is small and Stacktether needs one behaviour the popular
+ * because the format is small and Warpline needs one behaviour the popular
  * parsers do not expose: reporting the *order* and origin of keys so
- * `stacktether doctor` can say which file set which variable.
+ * `warpline doctor` can say which file set which variable.
  */
 
 export interface DotenvEntry {

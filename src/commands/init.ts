@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { writeFileAtomic } from '../core/fsx.js';
 import { out, theme, glyph } from '../core/ui.js';
 import { tildify } from '../core/paths.js';
@@ -12,16 +12,16 @@ import { upsertProject } from '../state/registry.js';
 export const initFlags: FlagSpecs = {
   name: { type: 'string', alias: 'n', describe: 'Project name to register (defaults to the folder or package name)' },
   yes: { type: 'boolean', alias: 'y', describe: 'Accept detected defaults without prompting' },
-  force: { type: 'boolean', alias: 'f', describe: 'Overwrite an existing stacktether.yml' },
+  force: { type: 'boolean', alias: 'f', describe: 'Overwrite an existing warpline.yml' },
   print: { type: 'boolean', describe: 'Print the generated config to stdout instead of writing it' },
   all: { type: 'boolean', alias: 'a', describe: 'Include every detected candidate, not just the recommended ones' },
 };
 
 export function initHelp(): string {
   return [
-    `${theme.bold('stacktether init')} ${theme.dim('[options]')}`,
+    `${theme.bold('warpline init')} ${theme.dim('[options]')}`,
     '',
-    'Inspects the current directory and writes a stacktether.yml describing how to',
+    'Inspects the current directory and writes a warpline.yml describing how to',
     'start it: dev processes, ports, readiness checks, and env files.',
     '',
     theme.dim('Options:'),
@@ -76,9 +76,9 @@ function buildConfigText(input: {
   const datastoreIds = selected.filter((candidate) => candidate.source === 'compose').map((c) => c.id);
 
   const lines: string[] = [
-    '# stacktether.yml - how to start this project.',
+    '# warpline.yml - how to start this project.',
     '# Commit this file: it travels with the repo so teammates get the same setup.',
-    '# Docs: https://github.com/stacktether-dev/stacktether#configuration',
+    '# Docs: https://github.com/warpline-dev/warpline#configuration',
     '',
     `name: ${yamlScalar(name)}`,
   ];
@@ -93,11 +93,11 @@ function buildConfigText(input: {
     lines.push('env:');
     if (envFiles.length > 0) {
       lines.push('  # Loaded in order, later files win. Values are never copied into');
-      lines.push('  # stacktether state - only these paths are remembered.');
+      lines.push('  # warpline state - only these paths are remembered.');
       lines.push(`  files: [${envFiles.map(yamlScalar).join(', ')}]`);
     }
     if (requiredKeys.length > 0) {
-      lines.push('  # From .env.example. `stacktether up` refuses to start if any are empty.');
+      lines.push('  # From .env.example. `warpline up` refuses to start if any are empty.');
       lines.push('  require:');
       for (const key of requiredKeys) lines.push(`    - ${key}`);
     }
@@ -131,7 +131,7 @@ export async function runInit(argv: string[]): Promise<number> {
 
   const existing = configExistsIn(cwd);
   if (existing && !flagBool(parsed, 'force') && !flagBool(parsed, 'print')) {
-    throw new StacktetherError(`${path.basename(existing)} already exists in this directory`, {
+    throw new WarplineError(`${path.basename(existing)} already exists in this directory`, {
       hint: 'Edit it directly, or pass --force to regenerate it.',
     });
   }
@@ -153,7 +153,7 @@ export async function runInit(argv: string[]): Promise<number> {
     : await promptText('Project name', detection.suggestedName));
 
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
-    throw new StacktetherError(`"${name}" is not a valid project name`, {
+    throw new WarplineError(`"${name}" is not a valid project name`, {
       hint: 'Use letters, digits, dots, dashes, and underscores; start with a letter or digit.',
     });
   }
@@ -174,7 +174,7 @@ export async function runInit(argv: string[]): Promise<number> {
       .map(({ index }) => index);
 
     selected = await promptMultiSelect(
-      'Which processes should `stacktether up` start?',
+      'Which processes should `warpline up` start?',
       candidates.map((candidate) => ({
         label: `${theme.bold(candidate.id)} ${theme.dim(candidate.command)}`,
         value: candidate,
@@ -211,7 +211,7 @@ export async function runInit(argv: string[]): Promise<number> {
   }
 
   out.blank();
-  out.note(`Next: ${theme.code(`stacktether up ${name}`)}   ${theme.dim(`(or just \`stacktether up\` from this folder)`)}`);
+  out.note(`Next: ${theme.code(`warpline up ${name}`)}   ${theme.dim(`(or just \`warpline up\` from this folder)`)}`);
 
   if (!nonInteractive && detection.env.present.length === 0 && detection.env.templates.length === 0) {
     const wantsReview = await promptConfirm('Open the config to review it now?', false);

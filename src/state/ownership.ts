@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { withLock, writeJsonAtomic, readJsonSafe } from '../core/fsx.js';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { paths, safeSlug } from '../core/paths.js';
 import { inspectRuntime } from './runtime.js';
 import { matchesProcess, processIdentity } from '../proc/identity.js';
@@ -25,12 +25,12 @@ export async function claimProject(name: string): Promise<() => void> {
       current && (current.supervisorAlive || current.live.length > 0) ? current.state.supervisorPid : undefined
     );
     if (pid !== undefined) {
-      throw new StacktetherError(`A supervisor for "${name}" already owns this project (pid ${pid})`, {
-        hint: `Check \`stacktether status ${name}\` or use \`stacktether down --orphans\` if runtime state was lost.`,
+      throw new WarplineError(`A supervisor for "${name}" already owns this project (pid ${pid})`, {
+        hint: `Check \`warpline status ${name}\` or use \`warpline down --orphans\` if runtime state was lost.`,
       });
     }
     const identity = processIdentity(process.pid);
-    if (!identity) throw new StacktetherError("Could not verify supervisor process identity");
+    if (!identity) throw new WarplineError("Could not verify supervisor process identity");
     writeJsonAtomic(ownerFile, { pid: process.pid, identity });
   });
 

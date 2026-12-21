@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { readTextOrNull } from '../core/fsx.js';
-import { StacktetherError } from '../core/errors.js';
+import { WarplineError } from '../core/errors.js';
 import { expandValue, parseDotenv } from './dotenv.js';
-import type { ProcessConfig, StacktetherConfig } from '../config/types.js';
+import type { ProcessConfig, WarplineConfig } from '../config/types.js';
 
 /**
  * Variables a child process needs to function at all. Used when
@@ -88,14 +88,14 @@ export function getEnvVar(source: Record<string, string | undefined>, key: strin
 }
 
 export interface EnvSourceInfo {
-  /** Where the value came from: `shell`, a file path, `stacktether.yml env.vars`, etc. */
+  /** Where the value came from: `shell`, a file path, `warpline.yml env.vars`, etc. */
   origin: string;
 }
 
 export interface ResolvedEnv {
   /** Final environment handed to the child process. */
   values: Record<string, string>;
-  /** Per-key provenance, used by `stacktether doctor` and `--print-env`. */
+  /** Per-key provenance, used by `warpline doctor` and `--print-env`. */
   origins: Record<string, EnvSourceInfo>;
   /** Declared env files that were not found on disk. */
   missingFiles: string[];
@@ -125,7 +125,7 @@ export interface ResolveEnvOptions {
  * later file can reference `POSTGRES_PORT` from an earlier one.
  */
 export function resolveEnv(
-  config: StacktetherConfig,
+  config: WarplineConfig,
   proc: ProcessConfig | undefined,
   options: ResolveEnvOptions = {},
 ): ResolvedEnv {
@@ -155,10 +155,10 @@ export function resolveEnv(
     }
   }
 
-  // Stacktether's own plumbing must never leak into child processes: a dev server
-  // inheriting STACKTETHER_HOME or an internal supervisor flag is confusing at best.
+  // Warpline's own plumbing must never leak into child processes: a dev server
+  // inheriting WARPLINE_HOME or an internal supervisor flag is confusing at best.
   for (const key of Object.keys(values)) {
-    if (key.toUpperCase().startsWith('STACKTETHER_')) {
+    if (key.toUpperCase().startsWith('WARPLINE_')) {
       delete values[key];
       delete origins[key];
     }
@@ -183,7 +183,7 @@ export function resolveEnv(
 
   const requiredMissingFiles = config.env.requireFiles.filter((file) => missingFiles.includes(file));
   if (requiredMissingFiles.length > 0) {
-    throw new StacktetherError(
+    throw new WarplineError(
       `Required env file(s) missing: ${requiredMissingFiles.join(', ')}`,
       {
         hint:
@@ -196,13 +196,13 @@ export function resolveEnv(
 
   // Layer 3: config-level literal vars.
   for (const [key, value] of Object.entries(config.env.vars)) {
-    record(key, expandValue(value, lookup), 'stacktether.yml env.vars');
+    record(key, expandValue(value, lookup), 'warpline.yml env.vars');
   }
 
   // Layer 4: per-process vars.
   if (proc) {
     for (const [key, value] of Object.entries(proc.env)) {
-      record(key, expandValue(value, lookup), `stacktether.yml processes.${proc.id}.env`);
+      record(key, expandValue(value, lookup), `warpline.yml processes.${proc.id}.env`);
     }
   }
 
@@ -212,14 +212,14 @@ export function resolveEnv(
   }
 
   // Ambient context. FORCE_COLOR keeps child tooling colourised even though
-  // its stdout is a pipe into Stacktether's log multiplexer rather than a TTY.
-  record('STACKTETHER', '1', 'stacktether');
-  record('STACKTETHER_PROJECT', config.name, 'stacktether');
+  // its stdout is a pipe into Warpline's log multiplexer rather than a TTY.
+  record('WARPLINE', '1', 'warpline');
+  record('WARPLINE_PROJECT', config.name, 'warpline');
   if (proc ?? options.processId) {
-    record('STACKTETHER_PROCESS', proc?.id ?? options.processId ?? '', 'stacktether');
+    record('WARPLINE_PROCESS', proc?.id ?? options.processId ?? '', 'warpline');
   }
   if (getEnvVar(values, 'FORCE_COLOR') === undefined && process.stderr.isTTY) {
-    record('FORCE_COLOR', '1', 'stacktether');
+    record('FORCE_COLOR', '1', 'warpline');
   }
 
   const missingRequired = config.env.require.filter((name) => {
@@ -239,7 +239,7 @@ export function looksSecret(key: string): boolean {
 /**
  * Renders a value for display. Secret-looking keys are always redacted to a
  * length hint, because the whole point of the reference-based env model is that
- * Stacktether never puts secrets somewhere they can be copied out of.
+ * Warpline never puts secrets somewhere they can be copied out of.
  */
 export function maskValue(key: string, value: string): string {
   if (looksSecret(key)) {
@@ -256,11 +256,11 @@ export function parseEnvOverrides(pairs: string[]): Record<string, string> {
   for (const pair of pairs) {
     const eq = pair.indexOf('=');
     if (eq <= 0) {
-      throw new StacktetherError(`Invalid --env value "${pair}"`, { hint: 'Use --env KEY=VALUE' });
+      throw new WarplineError(`Invalid --env value "${pair}"`, { hint: 'Use --env KEY=VALUE' });
     }
     const key = pair.slice(0, eq).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
-      throw new StacktetherError(`Invalid environment variable name "${key}"`);
+      throw new WarplineError(`Invalid environment variable name "${key}"`);
     }
     result[key] = pair.slice(eq + 1);
   }

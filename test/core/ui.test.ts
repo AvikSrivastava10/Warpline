@@ -13,7 +13,7 @@ import {
 } from '../../src/core/ui.js';
 
 /**
- * The suite runs with NO_COLOR=1 and STACKTETHER_ASCII=1 (see vitest.config.ts), so
+ * The suite runs with NO_COLOR=1 and WARPLINE_ASCII=1 (see vitest.config.ts), so
  * the theme helpers are pass-through and glyphs are in their ASCII fallback form.
  * That is what makes exact string assertions possible here.
  */
@@ -130,7 +130,7 @@ describe('truncate', () => {
 });
 
 describe('glyph', () => {
-  it('falls back to ASCII when STACKTETHER_ASCII is set', () => {
+  it('falls back to ASCII when WARPLINE_ASCII is set', () => {
     expect(glyph.ok).toBe('OK');
     expect(glyph.fail).toBe('XX');
     expect(glyph.arrow).toBe('->');
